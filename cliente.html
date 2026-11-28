@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Meu portal · WIHD Milhas e Viagens</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#17304f;--navy2:#244a78;--gold:#c9a13b;--brown:#8a6234;--tx:#1f2a3b;--mut:#66728a;--ln:#dfe4ee;--bg:#f2f4f8;--ok:#2e7d5b;--bad:#b3392f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 'Source Sans 3',system-ui,sans-serif}
+h1,h2,h3{font-family:'Playfair Display',Georgia,serif;margin:0}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:26px 18px 60px}
+.w{max-width:880px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.lg{width:54px;height:54px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font:700 1.05rem 'Playfair Display';color:var(--gold)}
+header h1{font-size:2rem;margin-top:16px}header p{margin:4px 0 0;color:#cdd6e6}.chip{display:inline-block;background:#ffffff22;border:1px solid #ffffff44;border-radius:20px;padding:3px 12px;font-size:.88rem;margin-top:10px}
+nav{display:flex;gap:6px;overflow:auto;margin:-30px auto 14px;max-width:880px;padding:0 14px}nav button{flex:0 0 auto;border:0;border-radius:24px;padding:10px 18px;font:600 .95rem 'Source Sans 3';background:#fff;color:var(--navy);cursor:pointer;box-shadow:0 3px 10px #0002}nav button.on{background:var(--gold)}
+main{max-width:880px;margin:auto;padding:0 14px 60px}.card{background:#fff;border-radius:16px;padding:18px 20px;margin-bottom:12px;box-shadow:0 2px 10px #17304f12}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.k small{color:var(--mut)}.k b{display:block;font:700 1.9rem 'Playfair Display';color:var(--navy)}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.mut{color:var(--mut)}.tag{background:#eef1f7;border-radius:20px;padding:2px 12px;font-size:.85rem}
+.btn{display:inline-block;border:0;border-radius:24px;padding:9px 18px;background:var(--navy);color:#fff;text-decoration:none;font:600 .95rem 'Source Sans 3';cursor:pointer;margin:6px 6px 0 0}.btn.o{background:#fff;color:var(--navy);border:1px solid var(--ln)}.btn.g{background:var(--gold);color:var(--navy)}
+.mv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--ln)}.mv:last-child{border:0}
+#msgs{height:380px;overflow:auto;background:#efe9dc;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:78%;padding:8px 12px;border-radius:12px;background:#fff;align-self:flex-start;white-space:pre-wrap;word-break:break-word}.b.in{background:#dcecd2;align-self:flex-end}.b small{display:block;color:var(--mut);font-size:.72rem}
+.snd{display:flex;gap:8px;margin-top:10px}.snd textarea{flex:1;border:1px solid var(--ln);border-radius:12px;padding:10px;font:inherit;resize:none}
+</style></head><body>
+<div id="app"><header><div class="w">Carregando…</div></header></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = v => Number(v || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'}), fm = v => Number(v || 0).toLocaleString('pt-BR');
+const dt = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('pt-BR') : '—', pd = x => String(x).padStart(2, '0'), enc = encodeURIComponent;
+const base = location.pathname.replace(/[^/]*$/, ''), T = new URLSearchParams(location.search).get('t'), IC = {voo: '✈️', hospedagem: '🏨', transporte: '🚗', cruzeiro: '🚢', seguro: '🛡️', adicional: '➕'};
+let D = null, tab = 'resumo', timer = null, sb;
+const ymd = s => s.replace(/-/g, ''), prox = s => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + 1); return d.getFullYear() + pd(d.getMonth() + 1) + pd(d.getDate()); };
+const gcal = v => `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc((IC[v.tipo] || '') + ' ' + (v.destino || v.tipo))}&dates=${ymd(v.data_ida)}/${prox(v.data_volta || v.data_ida)}&details=${enc('Localizador: ' + (v.localizador || '—') + (v.fornecedor ? ' · ' + v.fornecedor : ''))}&location=${enc(v.destino || '')}`;
+
+async function iniciar() {
+  const app = document.getElementById('app');
+  if (typeof CONFIG_OK === 'undefined' || !T) return app.innerHTML = '<div class="w" style="padding:40px">Link inválido.</div>';
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const {data, error} = await sb.rpc('portal_cliente', {t: T});
+  if (error || !data) return app.innerHTML = '<div class="w" style="padding:40px">Portal não encontrado ou desativado. Fale com a sua agência.</div>';
+  D = data; desenha();
+}
+function abas() { const f = D.flags, a = [['resumo', 'Resumo']]; if (f.viagens) a.push(['viagens', 'Viagens']); if (f.orcamentos) a.push(['orcamentos', 'Orçamentos']); if (D.milhas) a.push(['milhas', 'Milhas']); if (f.chat) a.push(['chat', 'Conversar']); return a; }
+function desenha() {
+  const ag = D.agencia || {}, nome = (D.cliente.nome || '').split(' ')[0];
+  document.getElementById('app').innerHTML = `<header><div class="w"><div class="brand"><div class="lg">WIHD</div><div><b>${e(ag.nome || 'WIHD Milhas e Viagens')}</b><div style="color:#cdd6e6;font-size:.9rem">Seu portal do cliente</div></div></div>
+    <h1>Olá, ${e(nome)}!</h1><p>Acompanhe suas viagens, orçamentos e milhas em um só lugar.</p>${D.atendente ? `<span class="chip">👤 Atendimento por ${e(D.atendente)}</span>` : ''}</div></header>
+    <nav>${abas().map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" onclick="ir('${k}')">${l}</button>`).join('')}</nav><main id="p"></main>`;
+  painel();
+}
+function ir(k) { tab = k; clearInterval(timer); if (k === 'chat') { timer = setInterval(carregaChat, 6000); } desenha(); }
+function painel() {
+  const p = document.getElementById('p'), V = D.viagens || [], O = D.orcamentos || [], M = D.milhas, h = new Date().toISOString().slice(0, 10);
+  if (tab === 'resumo') {
+    const prox1 = V.filter(v => (v.data_volta || v.data_ida) >= h).sort((a, b) => a.data_ida.localeCompare(b.data_ida))[0], total = M ? M.contas.reduce((s, c) => s + Number(c.saldo), 0) : 0;
+    p.innerHTML = `<div class="grid"><div class="card k"><small>Próxima viagem</small><b style="font-size:1.3rem">${prox1 ? e(prox1.destino || prox1.tipo) : '—'}</b><span class="mut">${prox1 ? dt(prox1.data_ida) : 'Nenhuma agendada'}</span></div>
+      ${M ? `<div class="card k"><small>Saldo de milhas</small><b>${fm(total)}</b><span class="mut">${M.contas.length} programa(s)</span></div>` : ''}${D.flags.orcamentos ? `<div class="card k"><small>Orçamentos</small><b>${O.length}</b><span class="mut">disponíveis</span></div>` : ''}</div>
+      <div class="card"><b>Precisa de ajuda?</b><p class="mut" style="margin:4px 0">${D.atendente ? 'Seu atendente é ' + e(D.atendente) + '.' : 'Nossa equipe está pronta para atender.'}</p>${D.flags.chat ? '<button class="btn g" onclick="ir(\'chat\')">Conversar com a agência</button>' : ''}</div>`;
+  } else if (tab === 'viagens') {
+    p.innerHTML = V.map(v => `<div class="card"><div class="row"><b>${IC[v.tipo] || ''} ${e(v.destino || v.tipo)}</b><span class="tag">${e(v.status || '—')}</span></div><div class="mut">${e(v.fornecedor || '')}${v.localizador ? ' · Localizador ' + e(v.localizador) : ''}${v.detalhe ? ' · ' + e(v.detalhe) : ''}</div>
+      <div style="margin-top:6px">📅 ${dt(v.data_ida)}${v.data_volta ? ' → ' + dt(v.data_volta) : ''}</div>${v.data_ida ? `<a class="btn o" target="_blank" rel="noopener" href="${gcal(v)}">Adicionar ao Google Agenda</a>` : ''}<a class="btn o" href="${base}portal.html?t=${v.token}">Detalhes</a></div>`).join('') || '<div class="card mut">Nenhuma viagem cadastrada.</div>';
+  } else if (tab === 'orcamentos') {
+    p.innerHTML = O.map(o => `<div class="card row"><div><b>${e(o.titulo)}</b><div class="mut">#${e(o.codigo)} · <span class="tag">${e(o.status)}</span></div></div><div style="text-align:right"><b style="font-size:1.3rem">${brl(o.valor_final)}</b><br><a class="btn g" href="${base}orcamento.html?t=${o.token}">Abrir orçamento</a></div></div>`).join('') || '<div class="card mut">Nenhum orçamento disponível.</div>';
+  } else if (tab === 'milhas') {
+    p.innerHTML = `<div class="grid">${M.contas.map(c => `<div class="card k"><small>${e(c.programa)}</small><b>${fm(c.saldo)}</b><span class="mut">milhas</span></div>`).join('') || '<div class="card mut">Nenhuma conta de milhas.</div>'}</div>
+      <div class="card"><b>Últimas movimentações</b>${M.movimentos.map(m => `<div class="mv"><span>${dt(m.data)} · ${e(m.tipo)} · ${e(m.programa)}${m.descricao ? ' <span class="mut">' + e(m.descricao) + '</span>' : ''}</span><b style="color:${m.quantidade < 0 ? 'var(--bad)' : 'var(--ok)'}">${m.quantidade > 0 ? '+' : ''}${fm(m.quantidade)}</b></div>`).join('') || '<p class="mut">Sem movimentações.</p>'}</div>`;
+  } else {
+    p.innerHTML = `<div class="card"><b>Conversa com a agência</b><div class="mut" style="margin-bottom:8px">${D.atendente ? 'Atendimento por ' + e(D.atendente) : 'Responderemos o mais rápido possível.'}</div><div id="msgs"></div>
+      <div class="snd"><textarea id="tx" rows="2" placeholder="Escreva sua mensagem" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();envia()}"></textarea><button class="btn g" onclick="envia()">Enviar</button></div></div>`; carregaChat();
+  }
+}
+async function carregaChat() {
+  const box = document.getElementById('msgs'); if (!box) return;
+  const {data} = await sb.rpc('portal_chat_listar', {t: T}); if (!Array.isArray(data)) return;
+  const perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = data.map(m => `<div class="b ${m.direcao}">${e(m.texto)}<small>${m.direcao === 'out' ? e(m.autor || 'Agência') + ' · ' : ''}${new Date(m.criado_em).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</small></div>`).join('') || '<div class="mut" style="margin:auto">Envie a sua primeira mensagem.</div>';
+  if (perto || !box.dataset.ok) { box.scrollTop = box.scrollHeight; box.dataset.ok = 1; }
+}
+async function envia() {
+  const tx = document.getElementById('tx'), t = tx.value.trim(); if (!t) return;
+  const {data} = await sb.rpc('portal_chat_enviar', {t: T, texto: t}); if (data) { tx.value = ''; carregaChat(); } else alert('Não foi possível enviar agora. Tente novamente em instantes.');
+}
+iniciar();
+</script></body></html>

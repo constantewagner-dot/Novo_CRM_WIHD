@@ -1,6 +1,7 @@
 // WIHD CRM - Chat WhatsApp (usa globais do index.html: sb, $, esc, cn, clientes, ENT, list, toast)
 (function () {
-  let convs = [], atual = null, modelos = [], canal = null, aba = 'conv';
+  let convs = [], atual = null, modelos = [], canal = null, aba = 'conv', perfis = [];
+  const pnome = id => perfis.find(p => p.id === id)?.nome || '';
   const digits = s => String(s || '').replace(/\D/g, '');
   const hora = t => new Date(t).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
   const nomeConv = c => (c.cliente_id && cn(c.cliente_id) !== '—') ? cn(c.cliente_id) : (c.nome || '+' + c.telefone);
@@ -33,8 +34,8 @@
       $('wbox').innerHTML = `<div class="bar"><button class="btn gold" onclick="abrirForm('wa_modelos')">+ Novo modelo</button></div><div id="lbox"></div>`;
       return list('wa_modelos');
     }
-    const [, m] = await Promise.all([loadConvs(), sb.from('wa_modelos').select('*').order('titulo')]);
-    modelos = m.data || [];
+    const [, m, pf] = await Promise.all([loadConvs(), sb.from('wa_modelos').select('*').order('titulo'), sb.from('profiles').select('id,nome')]);
+    modelos = m.data || []; perfis = pf.data || [];
     $('wbox').innerHTML = `<div class="wa"><div class="wl"><div style="display:flex;gap:6px;padding:10px 10px 0"><button class="btn gold sm" style="flex:1" onclick="Wa.nova()">+ Nova conversa</button></div><input id="wa_q" placeholder="Buscar…" oninput="Wa.lista()"><div id="wa_list"></div></div><div class="wc" id="wa_chat"></div></div>`;
     lista(); chat();
     if (canal) sb.removeChannel(canal);
@@ -54,7 +55,7 @@
   function chat() {
     const c = convs.find(x => x.id === atual);
     if (!c) return $('wa_chat').innerHTML = '<p class="wv">Selecione uma conversa</p>';
-    $('wa_chat').innerHTML = `<div class="wh"><b>${esc(nomeConv(c))}</b> <small>+${esc(c.telefone)}</small></div><div class="wm" id="wa_msgs"></div>
+    $('wa_chat').innerHTML = `<div class="wh" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span><b>${esc(nomeConv(c))}</b> <small>${c.telefone.startsWith('portal-') ? 'via portal do cliente' : '+' + esc(c.telefone)}</small></span><span><small>Atendente: ${esc(pnome(c.atendente_id) || 'ninguém')}</small> ${c.atendente_id === me.id ? '' : '<button class="btn sm gold" onclick="Wa.assumir()">Assumir atendimento</button>'}</span></div><div class="wm" id="wa_msgs"></div>
       <div class="wf"><select id="wa_mod" onchange="Wa.modelo()"><option value="">Modelos…</option>${modelos.map(m => `<option value="${m.id}">${esc(m.titulo)}</option>`).join('')}</select>
       <textarea id="wa_txt" rows="2" placeholder="Escreva uma mensagem" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Wa.enviar()}"></textarea><button class="btn gold" onclick="Wa.enviar()">Enviar</button></div>`;
     msgs();
@@ -63,8 +64,12 @@
   async function msgs() {
     const {data} = await sb.from('wa_mensagens').select('*').eq('conversa_id', atual).order('criado_em').limit(300);
     const box = $('wa_msgs'); if (!box) return;
-    box.innerHTML = (data || []).map(m => `<div class="wb ${m.direcao}">${esc(m.texto)}<small>${hora(m.criado_em)}${m.status === 'manual' ? ' · enviada pelo WhatsApp do aparelho' : ''}</small></div>`).join('') || '<p class="wv">Sem mensagens ainda.</p>';
+    box.innerHTML = (data || []).map(m => `<div class="wb ${m.direcao}">${esc(m.texto)}<small>${m.direcao === 'out' && m.autor ? esc(pnome(m.autor)) + ' · ' : ''}${hora(m.criado_em)}${m.status === 'manual' ? ' · enviada pelo WhatsApp do aparelho' : ''}${m.status === 'portal' ? ' · via portal' : ''}</small></div>`).join('') || '<p class="wv">Sem mensagens ainda.</p>';
     box.scrollTop = box.scrollHeight;
+  }
+  async function assumir() {
+    const {error} = await sb.from('wa_conversas').update({atendente_id: me.id}).eq('id', atual); if (error) return toast(error.message, 1);
+    await loadConvs(); chat(); lista(); toast('Você assumiu este atendimento.');
   }
 
   async function abrir(id) {
@@ -82,14 +87,15 @@
 
   async function enviar() {
     const ta = $('wa_txt'), texto = ta.value.trim(); if (!texto || !atual) return;
-    const c = convs.find(x => x.id === atual);
+    const c = convs.find(x => x.id === atual), soPortal = c.telefone.startsWith('portal-');
+    const atende = async () => { if (!c.atendente_id) { await sb.from('wa_conversas').update({atendente_id: me.id}).eq('id', atual); c.atendente_id = me.id; chat(); } };
+    if (soPortal) { await sb.from('wa_mensagens').insert({conversa_id: atual, direcao: 'out', texto, status: 'enviada'}); await atende(); ta.value = ''; return msgs(); }
     const {data} = await sb.functions.invoke('wa-send', {body: {conversa_id: atual, texto}});
-    if (data?.ok) { ta.value = ''; return msgs(); }
+    if (data?.ok) { ta.value = ''; await atende(); return msgs(); }
     if (data?.motivo === 'erro') return toast('O WhatsApp não enviou: ' + data.detalhe, 1);
-    // Sem integração configurada: abre o WhatsApp e registra a mensagem no histórico
     window.open(`https://wa.me/${c.telefone}?text=${encodeURIComponent(texto)}`, '_blank');
-    await sb.from('wa_mensagens').insert({conversa_id: atual, direcao: 'out', texto, status: 'manual'});
-    ta.value = ''; toast('WhatsApp aberto. A mensagem ficou registrada aqui.'); msgs();
+    await sb.from('wa_mensagens').insert({conversa_id: atual, direcao: 'out', texto, status: 'manual'}); await atende();
+    ta.value = ''; toast('WhatsApp aberto. A mensagem ficou registrada aqui e no portal do cliente.'); msgs();
   }
 
   function nova() {
@@ -114,6 +120,6 @@
     $('dlg').close(); abrir(c.id);
   }
 
-  window.Wa = {aba: k => { aba = k; run(); }, lista, abrir, modelo, enviar, nova, criar};
+  window.Wa = {assumir, aba: k => { aba = k; run(); }, lista, abrir, modelo, enviar, nova, criar};
   window.EXTRA = Object.assign(window.EXTRA || {}, {whatsapp: {l: 'WhatsApp', run}});
 })();
