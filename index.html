@@ -111,7 +111,7 @@ const SERV = ['Emissão de Passagens','Consultoria de Milhas','Pacotes de Viagem
 const CLI = {k:'cliente_id', l:'Cliente', t:'fk'};
 // Cada módulo: tabela, campos (k=coluna, l=rótulo, t=tipo), colunas da lista
 const ENT = {
-  clientes: {l:'Clientes', tb:'clientes', order:'nome', f:[{k:'nome',l:'Nome completo',w:1,req:1},{k:'email',l:'E-mail',t:'email'},{k:'telefone',l:'Telefone'},{k:'cpf',l:'CPF'},{k:'aniversario',l:'Aniversário',t:'date'},{k:'cidade_atual',l:'Cidade atual'},{k:'endereco',l:'Endereço',w:1},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['codigo','nome','email','telefone','cidade_atual']},
+  clientes: {l:'Clientes', tb:'clientes', order:'nome', f:[{k:'nome',l:'Nome completo',w:1,req:1},{k:'email',l:'E-mail',t:'email'},{k:'telefone',l:'Telefone'},{k:'cpf',l:'CPF'},{k:'aniversario',l:'Aniversário',t:'date'},{k:'cidade_atual',l:'Cidade atual',t:'cidade'},{k:'endereco',l:'Endereço',w:1},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['codigo','nome','email','telefone','cidade_atual']},
   negocios: {l:'Pipeline', tb:'negocios', order:'criado_em', f:[CLI,{k:'titulo',l:'Título',req:1},{k:'servico',l:'Serviço',t:'sel',o:SERV},{k:'valor',l:'Valor (R$)',t:'number'},{k:'etapa',l:'Etapa',t:'sel',o:ETAPAS},{k:'probabilidade',l:'Probabilidade (%)',t:'number'},{k:'origem',l:'Origem do lead'},{k:'campanha',l:'Campanha'},{k:'descricao',l:'Descrição',t:'area',w:1}], cols:['titulo','cliente_id','servico','valor','etapa']},
   vendas: {l:'Vendas', tb:'vendas', order:'data_venda', f:[CLI,{k:'data_venda',l:'Data',t:'date'},{k:'servico',l:'Serviço',t:'sel',o:SERV},{k:'destino',l:'Destino'},{k:'valor',l:'Valor (R$)',t:'number',req:1},{k:'comissao_pct',l:'Comissão (%)',t:'number'},{k:'forma_pagamento',l:'Pagamento'},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['data_venda','cliente_id','servico','destino','valor','comissao_pct']},
   viagens: {l:'Acompanhamento', tb:'viagens', order:'data_ida', f:[CLI,{k:'tipo',l:'Tipo',t:'sel',o:['voo','hospedagem','transporte','cruzeiro','seguro']},{k:'destino',l:'Destino'},{k:'fornecedor',l:'Companhia / Hotel / Seguradora'},{k:'localizador',l:'Localizador'},{k:'status',l:'Status',t:'sel',o:['Pendente','Confirmado','Em andamento','Concluído','Cancelado']},{k:'data_ida',l:'Ida / Check-in',t:'date'},{k:'data_volta',l:'Volta / Check-out',t:'date'},{k:'checkin_feito',l:'Check-in feito',t:'sel',o:['false','true']},{k:'notas',l:'Notas',t:'area',w:1}], cols:['tipo','cliente_id','destino','fornecedor','data_ida','status','portal'], portal:1},
@@ -179,13 +179,24 @@ async function list(m) {
   window._rows = data;
   const lab = c => c === 'cliente_id' ? 'Cliente' : c === 'portal' ? 'Portal' : (E.f.find(f => f.k === c)?.l || (c === 'codigo' ? 'Código' : c));
   const cell = (r, c) => c === 'cliente_id' ? esc(cn(r[c])) : c === 'portal' ? `<button class="btn sm sec" onclick="portal('${r.portal_token}')">Copiar link</button>` :
-    /^(valor|valor_mensal|taxas|valor_mercado|limite|custo_milheiro)$/.test(c) ? brl(r[c]) : /^(saldo|milhas|milhas_mensais)$/.test(c) ? Number(r[c] || 0).toLocaleString('pt-BR') : /data|prazo|ida|renov/.test(c) ? dt(r[c]) : c === 'comissao_pct' ? r[c] + '%' : typeof r[c] === 'boolean' ? (r[c] ? 'Sim' : 'Não') : esc(r[c] ?? '—');
+    /^(valor|valor_mensal|taxas|valor_mercado|limite|custo_milheiro)$/.test(c) ? brl(r[c]) : /^(saldo|milhas|milhas_mensais)$/.test(c) ? Number(r[c] || 0).toLocaleString('pt-BR') : /^(data|data_venda|data_ida|data_volta|prazo|renovacao|vencimento|aniversario|criado_em|pago_em|checkin|checkout)$/.test(c) ? dt(r[c]) : c === 'comissao_pct' ? r[c] + '%' : typeof r[c] === 'boolean' ? (r[c] ? 'Sim' : 'Não') : esc(r[c] ?? '—');
   $(E.box || 'view').innerHTML = `<div class="bar"><input id="q" placeholder="Buscar…" oninput="filt()"></div><div class="panel"><table id="tb"><tr>${E.cols.map(c => `<th>${lab(c)}</th>`).join('')}<th></th></tr>
     ${data.map(r => `<tr><td${''}>${E.cols.map(c => cell(r, c)).join('</td><td>')}</td><td><button class="btn sm sec" onclick="abrirForm('${m}','${r.id}')">Editar</button> ${me.role === 'admin' ? `<button class="btn sm bad" onclick="del('${m}','${r.id}')">Excluir</button>` : ''}</td></tr>`).join('') || '<tr><td>Nada cadastrado ainda. Clique em “+ Novo”.</td></tr>'}</table></div>`;
 }
 function filt() { const q = $('q').value.toLowerCase(); document.querySelectorAll('#tb tr:not(:first-child)').forEach(r => r.classList.toggle('hide', !r.textContent.toLowerCase().includes(q))); }
 function portal(t) { const u = location.origin + location.pathname.replace(/[^/]*$/, '') + 'portal.html?t=' + t; navigator.clipboard.writeText(u); toast('Link do portal copiado.'); }
 
+async function preencheCidades() {
+  if (!window._cidades) {
+    try { window._cidades = JSON.parse(localStorage.getItem('wihd_cidades') || 'null'); } catch (e) {}
+    if (!window._cidades) {
+      try { const r = await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome'), j = await r.json();
+        window._cidades = j.map(c => c.nome + ' - ' + (c.microrregiao?.mesorregiao?.UF?.sigla || c['regiao-imediata']?.['regiao-intermediaria']?.UF?.sigla || '')).filter(x => !x.endsWith('- '));
+        try { localStorage.setItem('wihd_cidades', JSON.stringify(window._cidades)); } catch (e) {} } catch (e) { window._cidades = []; }
+    }
+  }
+  const dl = $('dl_cidades'); if (dl) dl.innerHTML = window._cidades.map(c => `<option value="${esc(c)}">`).join('');
+}
 function abrirForm(m, id) {
   const E = ENT[m], r = id ? window._rows.find(x => x.id === id) : {};
   $('dt').textContent = (id ? 'Editar · ' : 'Novo · ') + E.l;
@@ -195,22 +206,26 @@ function abrirForm(m, id) {
     if (f.t === 'fk') inp = `<select id="f_${f.k}"><option value="">— Selecionar —</option>${clientes.map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>`;
     else if (f.t === 'sel') inp = `<select id="f_${f.k}">${f.o.map(o => `<option ${String(v) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
     else if (f.t === 'area') inp = `<textarea id="f_${f.k}" rows="2">${esc(v)}</textarea>`;
+    else if (f.t === 'cidade') inp = `<input id="f_${f.k}" list="dl_cidades" autocomplete="off" placeholder="Digite e escolha a cidade" value="${esc(v)}"><datalist id="dl_cidades"></datalist>`;
     else inp = `<input id="f_${f.k}" type="${f.t || 'text'}" step="any" value="${esc(v)}">`;
     return `<div${w}><label>${f.l}${f.req ? ' *' : ''}</label>${inp}</div>`;
   }).join('');
   $('df').innerHTML = `<button class="btn sec" onclick="dlg.close()">Cancelar</button><button class="btn gold" onclick="save('${m}','${id || ''}')">Salvar</button>`;
   $('dlg').showModal();
+  if ($('dl_cidades')) preencheCidades();
 }
 async function save(m, id) {
   const E = ENT[m], row = {};
   for (const f of E.f) {
     let v = $('f_' + f.k).value;
     if (f.req && !v) return toast(`Preencha: ${f.l}`, 1);
+    if (f.t === 'cidade' && v && window._cidades?.length && !window._cidades.includes(v) && !confirm('“' + v + '” não está na lista de cidades do Brasil. Salvar mesmo assim (ex.: cidade no exterior)?')) return;
     if (f.t === 'number') v = v === '' ? null : Number(v);
     else if (['true','false'].includes(v) && f.t === 'sel') v = v === 'true';
     else if (v === '') v = null;
     row[f.k] = v;
   }
+  if (m === 'clientes') { const antes = id ? window._rows.find(x => x.id === id) : null; if (!antes || antes.cidade_atual !== row.cidade_atual) { row.lat = null; row.lng = null; } }
   const q = id ? sb.from(E.tb).update(row).eq('id', id) : sb.from(E.tb).insert(row);
   const {error} = await q;
   if (error) return toast('Não foi possível salvar: ' + error.message, 1);
@@ -225,10 +240,24 @@ async function del(m, id) {
 
 async function users() {
   const {data} = await sb.from('profiles').select('*').order('criado_em');
-  $('view').innerHTML = `<p style="color:var(--mut)">Para adicionar um colaborador: Supabase › Authentication › Users › Add user. Depois ele aparece aqui e você define o perfil.</p>
-  <div class="panel"><table><tr><th>Nome</th><th>Perfil</th><th>Ativo</th></tr>${data.map(u => `<tr><td>${esc(u.nome)}</td>
+  $('view').innerHTML = `<div class="bar"><button class="btn gold" onclick="novoUser()">+ Novo colaborador</button><span style="align-self:center;color:var(--mut)">Cria o acesso (e-mail e senha) e define o perfil.</span></div>
+  <div class="panel"><table><tr><th>Nome</th><th>Perfil</th><th>Ativo</th></tr>${data.map(u => `<tr><td><input value="${esc(u.nome)}" onchange="setU('${u.id}',{nome:this.value})" style="padding:6px 8px;border:1px solid var(--ln);border-radius:8px"></td>
   <td><select onchange="setU('${u.id}',{role:this.value})">${['admin','vendedor','financeiro'].map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
   <td><select onchange="setU('${u.id}',{ativo:this.value==='true'})"><option value="true" ${u.ativo ? 'selected' : ''}>Sim</option><option value="false" ${!u.ativo ? 'selected' : ''}>Não</option></select></td></tr>`).join('')}</table></div>`;
+}
+function novoUser() {
+  $('dt').textContent = 'Novo colaborador';
+  $('db').innerHTML = `<div class="w"><label>Nome *</label><input id="u_n"></div><div class="w"><label>E-mail *</label><input id="u_e" type="email"></div><div><label>Senha provisória * (mín. 8)</label><input id="u_s" type="text" autocomplete="off"></div>
+    <div><label>Perfil</label><select id="u_r"><option>vendedor</option><option>financeiro</option><option>admin</option></select></div>`;
+  $('df').innerHTML = '<button class="btn sec" onclick="dlg.close()">Cancelar</button><button class="btn gold" onclick="criarUser()">Criar acesso</button>'; $('dlg').showModal();
+}
+async function criarUser() {
+  const body = {nome: $('u_n').value.trim(), email: $('u_e').value.trim(), senha: $('u_s').value, role: $('u_r').value};
+  if (!body.nome || !body.email || body.senha.length < 8) return toast('Informe nome, e-mail e senha com pelo menos 8 caracteres.', 1);
+  const {data, error} = await sb.functions.invoke('criar-usuario', {body}); let msg = data?.erro;
+  if (error && !msg) { try { msg = (await error.context.json()).erro; } catch (e) { msg = 'A função criar-usuario ainda não foi publicada no Supabase (veja o README).'; } }
+  if (msg) return toast(msg, 1);
+  $('dlg').close(); toast('Colaborador criado. Passe o e-mail e a senha provisória para ele.'); users();
 }
 async function setU(id, patch) { const {error} = await sb.from('profiles').update(patch).eq('id', id); toast(error ? error.message : 'Atualizado.', !!error); }
 

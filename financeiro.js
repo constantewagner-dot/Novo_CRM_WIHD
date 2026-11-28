@@ -39,13 +39,13 @@
 
   async function contas(b, tipo) {
     const {data} = await sb.from('transacoes').select('*').eq('tipo', tipo).order('vencimento', {ascending: true, nullsFirst: false}).limit(500);
-    cache = data || []; const rec = tipo === 'receita', rows = cache.filter(t => showPagos || !t.pago);
+    cache = data || []; const rec = tipo === 'receita', rows = cache.filter(t => showPagos || !t.pago).sort((a, b) => (b.novo ? 1 : 0) - (a.novo ? 1 : 0));
     b.innerHTML = `<div class="bar" style="flex-wrap:wrap"><button class="btn gold" onclick="Fin.form('${tipo}')">+ ${rec ? 'Conta a receber' : 'Conta a pagar'}</button>
       ${rec ? '<button class="btn sec" onclick="Fin.parcelar()">Parcelar venda</button>' : ''}
       <label style="align-self:center"><input type="checkbox" ${showPagos ? 'checked' : ''} onchange="Fin.pagos(this.checked)"> mostrar ${rec ? 'recebidos' : 'pagos'}</label>
       <span style="align-self:center;margin-left:auto;color:var(--mut)">Em aberto: <b>${brl(soma(cache.filter(t => !t.pago)))}</b></span></div>
       <div class="panel"><table><tr><th>Vencimento</th><th>${rec ? 'Cliente' : 'Fornecedor'}</th><th>Descrição</th><th>Valor</th><th>Situação</th><th></th></tr>
-      ${rows.map(t => `<tr><td>${dt(venc(t))}</td><td>${esc(rec ? cn(t.cliente_id) : t.fornecedor || '—')}</td><td>${esc(t.descricao || t.categoria || '—')}</td><td>${brl(t.valor)}</td><td>${sit(t)}</td>
+      ${rows.map(t => `<tr${t.novo ? ' style="background:var(--warm)"' : ''}><td>${dt(venc(t))}${t.novo ? ' <span class="tag" style="background:var(--gold);color:var(--navy);font-weight:700">NOVO</span>' : ''}</td><td>${esc(rec ? cn(t.cliente_id) : t.fornecedor || '—')}</td><td>${esc(t.descricao || t.categoria || '—')}</td><td>${brl(t.valor)}</td><td>${sit(t)}</td>
       <td>${t.pago ? '' : `<button class="btn sm gold" onclick="Fin.baixar('${t.id}')">${rec ? 'Receber' : 'Pagar'}</button>`} <button class="btn sm sec" onclick="Fin.form('${tipo}','${t.id}')">Editar</button> ${me.role === 'admin' ? `<button class="btn sm bad" onclick="Fin.del('${t.id}')">Excluir</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">Nada em aberto.</td></tr>'}</table></div>`;
   }
   function pagos(v) { showPagos = v; show(); }
@@ -68,7 +68,7 @@
     const valor = parseFloat($('l_valor').value), v = $('l_venc').value, pago = $('l_pago').value === 'true', antes = cache.find(x => x.id === id);
     if (!$('l_desc').value.trim() || !valor || !v) return toast('Preencha descrição, valor e vencimento.', 1);
     const row = {tipo, descricao: $('l_desc').value.trim(), valor, vencimento: v, data: v, categoria: $('l_cat').value || null, pago,
-      pago_em: pago ? (antes?.pago_em || hoje()) : null, cliente_id: tipo === 'receita' ? ($('l_cli').value || null) : null, fornecedor: tipo === 'despesa' ? ($('l_forn').value || null) : null};
+      pago_em: pago ? (antes?.pago_em || hoje()) : null, novo: false, cliente_id: tipo === 'receita' ? ($('l_cli').value || null) : null, fornecedor: tipo === 'despesa' ? ($('l_forn').value || null) : null};
     if (tipo === 'despesa') { const ct = cartoesFin.find(c => c.id === $('l_cart')?.value); row.cartao_id = ct ? ct.id : null; if (ct) row.vencimento = fatura(v, ct).venc; }
     const {error} = await (id ? sb.from('transacoes').update(row).eq('id', id) : sb.from('transacoes').insert(row));
     if (error) return toast(error.message, 1);
@@ -123,7 +123,7 @@
     return Object.entries(g).sort((x, y) => y[1] - x[1]).map(([c, v]) => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="flex:0 0 140px;font-size:.9rem">${esc(c)}</span><div style="flex:1;background:var(--ln);border-radius:4px"><div style="width:${v / mx * 100}%;background:${cor};height:14px;border-radius:4px"></div></div><b style="flex:0 0 110px;text-align:right">${brl(v)}</b></div>`).join('') || '<p style="color:var(--mut)">Nada no período.</p>'; };
 
   async function visao(b) {
-    const [t, v, k, c] = await Promise.all([sb.from('transacoes').select('tipo,categoria,valor,pago,pago_em,vencimento,data').limit(5000),
+    const [t, v, k, c] = await Promise.all([sb.from('transacoes').select('tipo,categoria,valor,pago,pago_em,vencimento,data,novo').limit(5000),
       sb.from('vendas').select('id,valor,milhas,cpm,taxas,custo_outros').gte('data_venda', mesF + '-01').lt('data_venda', somaMes(mesF, 1) + '-01'),
       sb.from('comissoes').select('venda_id,valor'), sb.from('config_app').select('valor_milha').maybeSingle()]);
     const T = (t.data || []).filter(x => mmReg(x).startsWith(mesF)), rec = T.filter(x => x.tipo === 'receita'), des = T.filter(x => x.tipo === 'despesa');
@@ -131,7 +131,7 @@
     const lv = somaF(V, x => lucroVenda(x, pad)), ce = somaF((k.data || []).filter(x => ids.has(x.venda_id)), x => x.valor);
     const op = des.filter(x => x.categoria !== 'Comissão vendedor'), dop = soma(op), ll = lv - ce - dop;
     const kp = (l, val, s, cor) => `<div class="kpi"><small>${l}</small><b${cor ? ` style="color:${cor}"` : ''}>${brl(val)}</b>${s ? `<small>${s}</small>` : ''}</div>`;
-    b.innerHTML = `${nav(true)}<h3 style="font-size:1.4rem;margin:6px 0">Lançamentos do período</h3><div class="kpis">${kp('Receitas', soma(rec), '', 'var(--ok)')}${kp('Despesas', soma(des), '', 'var(--bad)')}${kp('Saldo do período', soma(rec) - soma(des), '', soma(rec) >= soma(des) ? 'var(--ok)' : 'var(--bad)')}</div>
+    b.innerHTML = `${nav(true)}${(t.data || []).some(x => x.novo) ? '<div class="panel" style="padding:12px;margin-bottom:10px;background:var(--warm)">⭐ Há lançamentos <b>novos</b> aguardando detalhes. <button class="btn sm gold" onclick="Fin.tab(\'receber\')">Ver em A receber</button></div>' : ''}<h3 style="font-size:1.4rem;margin:6px 0">Lançamentos do período</h3><div class="kpis">${kp('Receitas', soma(rec), '', 'var(--ok)')}${kp('Despesas', soma(des), '', 'var(--bad)')}${kp('Saldo do período', soma(rec) - soma(des), '', soma(rec) >= soma(des) ? 'var(--ok)' : 'var(--bad)')}</div>
       <h3 style="font-size:1.4rem;margin:6px 0">Resultado do período</h3><div class="kpis">${kp('Lucro das vendas', lv, 'emissões do período')}${kp('Comissão da equipe', ce, 'das vendas do período')}${kp('Despesas operacionais', dop, 'folha, impostos, custos fixos')}${kp('Lucro líquido', ll, 'o que sobrou da operação', ll >= 0 ? 'var(--ok)' : 'var(--bad)')}</div>
       <p style="color:var(--mut)">Lucro líquido = lucro das vendas − comissões da equipe − despesas operacionais (as comissões pagas não entram duas vezes). ${regime === 'caixa' ? 'Regime de caixa: conta só o que já foi pago ou recebido no mês.' : 'Regime de competência: conta pela data de vencimento, pago ou não.'}</p>
       <div class="panel" style="padding:14px;margin-bottom:12px"><b>Despesas por categoria</b>${barras(des, 'var(--bad)')}</div><div class="panel" style="padding:14px"><b>Receitas por categoria</b>${barras(rec, 'var(--ok)')}</div>`;
@@ -205,7 +205,7 @@
   }
   async function baixaOk() {
     const conta = $('b_conta')?.value || null, data = $('b_data')?.value || hoje();
-    const {error} = await sb.from('transacoes').update({pago: true, pago_em: data, conta_id: conta}).in('id', baixaIds);
+    const {error} = await sb.from('transacoes').update({pago: true, pago_em: data, conta_id: conta, novo: false}).in('id', baixaIds);
     $('dlg').close(); toast(error ? error.message : 'Baixa registrada.', !!error); show();
   }
 

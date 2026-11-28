@@ -48,14 +48,27 @@
     const {error} = await sb.from('negocios').update({etapa: e}).eq('id', n.id);
     if (error) return toast(error.message, 1);
     n.etapa = e;
-    if (nome(n) === 'Funil Comercial' && e === 'Aprovado' && confirm('Negócio aprovado! Criar o acompanhamento no funil Pós-Venda?')) {
-      const {id, criado_em, ...c} = n;
-      const {data} = await sb.from('negocios').insert({...c, funil: 'Pós-Venda', etapa: 'Aguardando Viagem'}).select().single();
-      if (data) rows.unshift(data); toast('Card criado no Pós-Venda. Registre a venda em Vendas.');
-    }
     desenha();
+    if (nome(n) === 'Funil Comercial' && e === 'Aprovado') aprovado(n);
   }
 
+  const TIPO = s => /hosped/i.test(s || '') ? 'hospedagem' : /cruzeir/i.test(s || '') ? 'cruzeiro' : /seguro/i.test(s || '') ? 'seguro' : /carro|transp/i.test(s || '') ? 'transporte' : 'voo';
+  function aprovado(n) {
+    $('dt').textContent = 'Negócio aprovado 🎉';
+    $('db').innerHTML = `<div class="w"><p style="margin:0">“${esc(n.titulo)}” foi aprovado. O que deseja criar? Os cards entram como <b>NOVO</b>, para você completar os detalhes.</p></div>
+      <div class="w"><label><input type="checkbox" id="ap_v" checked style="width:auto"> Acompanhamento de viagem</label></div>
+      <div class="w"><label><input type="checkbox" id="ap_f" checked style="width:auto"> Financeiro: conta a receber de ${brl(n.valor)}</label></div>
+      <div class="w"><label><input type="checkbox" id="ap_p" style="width:auto"> Card no funil Pós-Venda</label></div>`;
+    $('df').innerHTML = `<button class="btn sec" onclick="dlg.close()">Agora não</button><button class="btn gold" onclick="Funil.criarAprovado('${n.id}')">Criar selecionados</button>`; $('dlg').showModal();
+  }
+  async function criarAprovado(id) {
+    const n = rows.find(x => x.id === id); if (!n) return; const m = [], h = hojeISO();
+    if ($('ap_v').checked) { const {error} = await sb.from('viagens').insert({cliente_id: n.cliente_id, tipo: TIPO(n.servico), destino: n.titulo, valor: n.valor || 0, status: 'Pendente', notas: n.descricao || null, negocio_id: n.id, novo: true}); m.push(error ? 'Viagem: ' + error.message : 'Acompanhamento criado'); }
+    if ($('ap_f').checked) { const {error} = await sb.from('transacoes').insert({tipo: 'receita', categoria: 'Venda', descricao: n.titulo, valor: n.valor || 0, cliente_id: n.cliente_id, data: h, vencimento: h, pago: false, negocio_id: n.id, novo: true});
+      m.push(error ? 'Financeiro: ' + (/row-level|permission/i.test(error.message) ? 'seu perfil não tem acesso ao financeiro' : error.message) : 'Conta a receber criada'); }
+    if ($('ap_p').checked) { const {id: _i, criado_em: _c, ...c} = n; const {data} = await sb.from('negocios').insert({...c, funil: 'Pós-Venda', etapa: 'Aguardando Viagem'}).select().single(); if (data) rows.unshift(data); m.push('Card no Pós-Venda'); }
+    $('dlg').close(); toast(m.join(' · ') || 'Nada selecionado.'); desenha();
+  }
   function opts(f, sel) { return FUNIS[f].map(([e]) => `<option ${e === sel ? 'selected' : ''}>${e}</option>`).join(''); }
   function trocaFunilForm() { $('n_etapa').innerHTML = opts($('n_funil').value); }
 
@@ -76,12 +89,14 @@
   async function save(id) {
     const titulo = $('n_tit').value.trim(); if (!titulo) return toast('Informe o título.', 1);
     const row = {titulo, cliente_id: $('n_cli').value || null, funil: $('n_funil').value, etapa: $('n_etapa').value, servico: $('n_serv').value || null, valor: parseFloat($('n_val').value) || 0, origem: $('n_ori').value || null, campanha: $('n_cam').value || null, descricao: $('n_des').value || null};
+    const antes = rows.find(x => x.id === id);
     const {error} = await (id ? sb.from('negocios').update(row).eq('id', id) : sb.from('negocios').insert(row));
     if (error) return toast(error.message, 1);
-    $('dlg').close(); toast('Salvo.'); run();
+    $('dlg').close(); toast('Salvo.'); await run();
+    if (row.funil === 'Funil Comercial' && row.etapa === 'Aprovado' && antes?.etapa !== 'Aprovado') { const nn = id ? rows.find(x => x.id === id) : rows[0]; if (nn) aprovado(nn); }
   }
   async function del(id) { if (!confirm('Excluir este negócio?')) return; const {error} = await sb.from('negocios').delete().eq('id', id); if (error) return toast(error.message, 1); $('dlg').close(); run(); }
 
-  window.Funil = {troca, setMes, desenha, arrasta: id => { drag = id; }, solta, form, trocaForm: trocaFunilForm, save, del};
+  window.Funil = {criarAprovado, troca, setMes, desenha, arrasta: id => { drag = id; }, solta, form, trocaForm: trocaFunilForm, save, del};
   window.EXTRA = Object.assign(window.EXTRA || {}, {negocios: {l: 'CRM', run}});
 })();
