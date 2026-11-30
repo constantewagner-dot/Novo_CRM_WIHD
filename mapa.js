@@ -2,6 +2,7 @@
 (function () {
   let map, layer;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const qc = s => { s = String(s || '').trim(); return /^[A-Z]{3}$/.test(s) ? s + ' airport' : / - [A-Z]{2}$/.test(s) ? s.replace(/ - ([A-Z]{2})$/, ', $1') + ', Brasil' : s; };
   const COR = {agora: ['#22a366', 'Em viagem'], embarque: ['#f59e0b', 'Embarque em 48h'], volta: ['#3b82f6', 'Retorno hoje']};
   const maisDias = (n, b) => { const d = b ? new Date(b + 'T00:00:00') : new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
@@ -30,7 +31,7 @@
       <label style="align-self:center"><input type="checkbox" id="mp_home" checked onchange="Mapa.desenhar()"> mostrar cidade dos clientes</label>
       <label style="align-self:center">Data: <input type="date" id="mp_data" value="${hojeISO()}" onchange="Mapa.desenhar()" style="padding:6px 8px;border:1px solid var(--ln);border-radius:8px"></label><span id="mp_n" class="tag" style="align-self:center;margin-left:auto"></span></div>
       <p style="margin:0 0 10px;color:var(--mut)">Clientes em viagem agora, embarcando em até 48h ou retornando hoje.
-      ${Object.values(COR).map(([c, l]) => `&nbsp; <span style="color:${c}">●</span> ${l}`).join('')} &nbsp; <span style="color:#8a97ad">●</span> Cidade do cliente</p>
+      ${Object.values(COR).map(([c, l]) => `&nbsp; <span style="color:${c}">●</span> ${l}`).join('')} &nbsp; <span style="color:#8a97ad">●</span> Cidade do cliente &nbsp; <span style="color:#3b82f6">━</span> Rota de ida &nbsp; <span style="color:#e5484d">╍</span> Rota de volta</p>
       <div id="map" style="height:66vh;border-radius:8px;border:2px solid var(--gold)"></div><p id="mp_info" style="color:var(--mut)"></p><div id="mp_voos"></div>`;
     await loadLeaflet();
     map = L.map('map').setView([-15, -50], 4);
@@ -58,13 +59,20 @@
         .bindPopup(`<b>${esc(cn(t.cliente_id))}</b> · ${COR[k][1]}<br>${esc(t.tipo)} · ${esc(t.destino)}${t.fornecedor ? ' · ' + esc(t.fornecedor) : ''}<br>${t.localizador ? 'Localizador ' + esc(t.localizador) + '<br>' : ''}${dt(t.data_ida)} → ${dt(t.data_volta)}`).addTo(layer);
       pts.push([p.lat, p.lng]);
     }
-    const plan = (v.data || []).filter(t => t.tipo === 'voo' && t.status !== 'Cancelado' && (t.data_ida === hoje || t.data_volta === hoje));
+    const casa = Object.fromEntries(cs.map(x => [x.id, x.cidade_atual])), plan = (v.data || []).filter(t => ['voo', 'cruzeiro', 'transporte'].includes(t.tipo) && t.status !== 'Cancelado' && (t.data_ida === hoje || t.data_volta === hoje)), linhas = [];
     for (const t of plan) {
-      const volta = t.data_volta === hoje && t.data_ida !== hoje, a = t.origem ? await geocode(t.origem) : null, b = t.destino ? await geocode(t.destino) : null;
-      if (a && b) { const ps = volta ? [[b.lat, b.lng], [a.lat, a.lng]] : [[a.lat, a.lng], [b.lat, b.lng]]; L.polyline(ps, {color: '#17304f', weight: 2, dashArray: '6 6'}).addTo(layer); ps.forEach(p => pts.push(p)); }
+      const volta = t.data_volta === hoje && t.data_ida !== hoje, orig = t.origem || (!volta ? casa[t.cliente_id] : '') || '', dest = t.destino || '';
+      const a = orig ? await geocode(qc(orig)) : null, b = dest ? await geocode(qc(dest)) : null, ok = !!(a && b);
+      if (ok) {
+        const [p1, p2] = volta ? [b, a] : [a, b], [n1, n2] = volta ? [dest, orig] : [orig, dest];
+        L.polyline([[p1.lat, p1.lng], [p2.lat, p2.lng]], {color: volta ? '#e5484d' : '#3b82f6', weight: 3, dashArray: volta ? '8 6' : undefined, opacity: .85}).bindPopup(`<b>${esc(cn(t.cliente_id))}</b><br>${esc(n1)} → ${esc(n2)}<br>${esc(t.fornecedor || '')} ${esc(t.detalhe || '')}`).addTo(layer);
+        [[p1, n1], [p2, n2]].forEach(([p, nm]) => L.circleMarker([p.lat, p.lng], {radius: 5, color: '#fff', weight: 1, fillColor: '#17304f', fillOpacity: 1}).bindTooltip(nm).addTo(layer));
+        pts.push([a.lat, a.lng], [b.lat, b.lng]);
+      }
+      linhas.push({t, volta, orig, dest, ok, deCasa: !t.origem && !!orig});
     }
-    $('mp_voos').innerHTML = `<h3 style="font-size:1.4rem;margin:14px 0 8px">Voos planejados em ${dt(hoje)}</h3><div class="panel"><table><tr><th>Cliente</th><th>Trecho</th><th>Sentido</th><th>Companhia</th><th>Voo</th><th>Check-in</th></tr>
-      ${plan.map(t => `<tr><td>${esc(cn(t.cliente_id))}</td><td>${esc(t.origem || '?')} → ${esc(t.destino || '?')}</td><td>${t.data_ida === t.data_volta ? 'Ida e volta' : t.data_ida === hoje ? 'Ida' : 'Volta'}</td><td>${esc(t.fornecedor || '—')}</td><td>${esc(t.detalhe || '—')}</td><td>${t.checkin_feito ? 'Feito' : 'Pendente'}</td></tr>`).join('') || '<tr><td colspan="6">Nenhum voo planejado para esta data.</td></tr>'}</table></div>`;
+    $('mp_voos').innerHTML = `<h3 style="font-size:1.4rem;margin:14px 0 8px">Rotas programadas em ${dt(hoje)}</h3><div class="panel"><table><tr><th>Cliente</th><th>Tipo</th><th>Trecho</th><th>Sentido</th><th>Horário</th><th>Fornecedor</th><th>Voo</th><th>Rota no mapa</th></tr>
+      ${linhas.map(({t, volta, orig, dest, ok, deCasa}) => { const h = volta ? t.hora_volta : t.hora_ida; return `<tr><td>${esc(cn(t.cliente_id))}</td><td>${esc(t.tipo)}</td><td>${esc((volta ? dest : orig) || '?')} → ${esc((volta ? orig : dest) || '?')}</td><td>${t.data_ida === t.data_volta ? 'Ida e volta' : volta ? 'Volta' : 'Ida'}</td><td>${h ? String(h).slice(0, 5) : '—'}</td><td>${esc(t.fornecedor || '—')}</td><td>${esc(t.detalhe || '—')}</td><td>${ok ? 'Traçada' + (deCasa ? ' (origem = cidade do cliente)' : '') : '<small style="color:var(--bad)">sem origem ou destino: edite o acompanhamento</small>'}</td></tr>`; }).join('') || '<tr><td colspan="8">Nenhuma rota programada para esta data.</td></tr>'}</table></div>`;
     if (pts.length) map.fitBounds(pts, {padding: [40, 40], maxZoom: 8});
     $('mp_n').textContent = `${new Set(ativos).size} clientes ativos`;
     const sem = cs.filter(x => x.lat == null && x.cidade_atual).length, semCid = cs.filter(x => !x.cidade_atual).length;

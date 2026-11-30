@@ -95,19 +95,50 @@
     $('dlg').close(); toast(`${n} parcela(s) criada(s) em “A receber”.`); if ($('fbox')) show(); else if (window.Vend) Vend.reload();
   }
 
+  let comCache = {};
+  const inpC = 'width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px';
   async function comissoes(b) {
     const {data: cs} = await sb.from('comissoes').select('*').order('criado_em', {ascending: false});
     const ids = [...new Set((cs || []).map(c => c.venda_id))];
-    const {data: vs} = ids.length ? await sb.from('vendas').select('id,cliente_id,destino,valor').in('id', ids) : {data: []};
-    const vm = Object.fromEntries((vs || []).map(v => [v.id, v])), pend = (cs || []).filter(c => c.status === 'pendente');
-    b.innerHTML = `<div class="bar" style="flex-wrap:wrap">${pode() ? '<button class="btn gold" onclick="Fin.gerarCom()">Gerar comissões das vendas</button>' : ''}
-      <span style="align-self:center;margin-left:auto;color:var(--mut)">A pagar: <b>${brl(soma(pend))}</b></span></div>
+    const {data: vs} = ids.length ? await sb.from('vendas').select('id,cliente_id,destino,servico,valor').in('id', ids) : {data: []};
+    const vm = Object.fromEntries((vs || []).map(v => [v.id, v])), L = cs || [], rasc = L.filter(c => c.status === 'rascunho'), reg = L.filter(c => c.status !== 'rascunho'), pend = reg.filter(c => c.status === 'pendente');
+    comCache = Object.fromEntries(L.map(c => [c.id, c]));
+    const card = c => { const v = vm[c.venda_id] || {}; return `<div style="background:var(--card);border:1px solid var(--gold);border-radius:12px;padding:14px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(cn(v.cliente_id))} · ${esc(v.destino || v.servico || 'venda')}</b><span class="tag" style="background:var(--gold);color:var(--navy);font-weight:700">A CONFIRMAR</span></div>
+      <div style="color:var(--mut);font-size:.9rem;margin:4px 0 8px">Venda ${brl(v.valor)} · Comissão da agência ${brl(c.base)} · Vendedor: ${esc(pn(c.vendedor_id))}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label style="font-size:.8rem;color:var(--mut)">% sobre a comissão da agência</label><input id="cp_${c.id}" type="number" step="any" value="${c.pct}" oninput="Fin.calcCom('${c.id}','pct')" style="${inpC}"></div>
+      <div><label style="font-size:.8rem;color:var(--mut)">Valor da comissão (R$)</label><input id="cv_${c.id}" type="number" step="any" value="${Number(c.valor).toFixed(2)}" oninput="Fin.calcCom('${c.id}','valor')" style="${inpC}"></div></div>
+      <input id="co_${c.id}" placeholder="Observação (opcional)" value="${esc(c.obs || '')}" style="${inpC};margin-top:8px">
+      <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gold" onclick="Fin.confirmarCom('${c.id}')">Confirmar e criar comissão</button>${me.role === 'admin' ? `<button class="btn sm bad" onclick="Fin.descartarCom('${c.id}')">Descartar</button>` : ''}</div></div>`; };
+    b.innerHTML = `<div class="bar" style="flex-wrap:wrap">${pode() ? '<button class="btn sec" onclick="Fin.gerarCom()">Gerar comissões das vendas sem comissão</button>' : ''}<span style="align-self:center;margin-left:auto;color:var(--mut)">A pagar: <b>${brl(soma(pend))}</b></span></div>
+      ${pode() && rasc.length ? `<h3 style="font-size:1.4rem;margin:6px 0 4px">A confirmar (${rasc.length})</h3><p style="margin:0 0 8px;color:var(--mut)">Criadas automaticamente quando a venda é lançada. Ajuste o valor de cada uma e confirme para criar a comissão.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-bottom:16px">${rasc.map(card).join('')}</div>` : ''}
       <div class="panel"><table><tr><th>Venda</th><th>Vendedor</th><th>Comissão da agência</th><th>%</th><th>Comissão do vendedor</th><th>Situação</th><th></th></tr>
-      ${(cs || []).map(c => { const v = vm[c.venda_id] || {}; return `<tr><td>${esc(cn(v.cliente_id))} · ${esc(v.destino || '—')} · ${brl(v.valor)}</td><td>${esc(pn(c.vendedor_id))}</td><td>${brl(c.base)}</td><td>${c.pct}%</td><td><b>${brl(c.valor)}</b></td>
-      <td><span class="tag">${c.status === 'paga' ? 'Paga em ' + dt(c.pago_em) : 'Pendente'}</span></td><td>${pode() && c.status === 'pendente' && c.valor > 0 ? `<button class="btn sm gold" onclick="Fin.pagarCom('${c.id}')">Pagar</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">Nenhuma comissão. Defina o % dos colaboradores abaixo e clique em “Gerar comissões das vendas”.</td></tr>'}</table></div>
-      ${me.role === 'admin' ? `<h3 style="font-size:1.5rem;margin:18px 0 8px">Percentual de cada colaborador</h3><p style="margin:0 0 8px;color:var(--mut)">Percentual que o colaborador recebe sobre a comissão que a agência ganha em cada venda. Vale para comissões geradas daqui para frente.</p>
+      ${reg.map(c => { const v = vm[c.venda_id] || {}; return `<tr><td>${esc(cn(v.cliente_id))} · ${esc(v.destino || '—')} · ${brl(v.valor)}</td><td>${esc(pn(c.vendedor_id))}</td><td>${brl(c.base)}</td><td>${c.pct}%</td><td><b>${brl(c.valor)}</b>${c.obs ? `<br><small style="color:var(--mut)">${esc(c.obs)}</small>` : ''}</td>
+      <td><span class="tag">${c.status === 'paga' ? 'Paga em ' + dt(c.pago_em) : 'A pagar'}</span></td><td>${pode() && c.status === 'pendente' ? `<button class="btn sm sec" onclick="Fin.ajustarCom('${c.id}')">Ajustar</button> ${c.valor > 0 ? `<button class="btn sm gold" onclick="Fin.pagarCom('${c.id}')">Pagar</button>` : ''}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">Nenhuma comissão confirmada ainda.</td></tr>'}</table></div>
+      ${me.role === 'admin' ? `<h3 style="font-size:1.5rem;margin:18px 0 8px">Percentual de cada colaborador</h3><p style="margin:0 0 8px;color:var(--mut)">Percentual que o colaborador recebe sobre a comissão que a agência ganha em cada venda. Vale para as comissões criadas daqui para frente.</p>
       <div class="panel"><table><tr><th>Colaborador</th><th>Perfil</th><th>% sobre a comissão da agência</th></tr>${perfis.map(p => `<tr><td>${esc(p.nome)}</td><td>${esc(p.role)}</td><td><input type="number" step="any" value="${p.comissao_pct || 0}" style="width:90px;padding:6px;border:1px solid var(--ln);border-radius:8px" onchange="Fin.setPct('${p.id}',this.value)"></td></tr>`).join('')}</table></div>` : ''}`;
   }
+  function calcCom(id, de) {
+    const base = Number(comCache[id].base) || 0;
+    if (de === 'pct') $('cv_' + id).value = (base * (parseFloat($('cp_' + id).value) || 0) / 100).toFixed(2);
+    else $('cp_' + id).value = base ? ((parseFloat($('cv_' + id).value) || 0) / base * 100).toFixed(2) : 0;
+  }
+  async function confirmarCom(id) {
+    const v = parseFloat($('cv_' + id).value), p = parseFloat($('cp_' + id).value); if (isNaN(v) || v < 0) return toast('Informe o valor da comissão.', 1);
+    const {error} = await sb.rpc('atualizar_comissao', {cid: id, novo_valor: v, novo_pct: isNaN(p) ? null : p, confirmar: true, nova_obs: $('co_' + id).value || null});
+    toast(error ? error.message : 'Comissão confirmada e criada. Agora ela está em “a pagar”.', !!error); show();
+  }
+  function ajustarCom(id) {
+    const c = comCache[id]; $('dt').textContent = 'Ajustar comissão';
+    $('db').innerHTML = `<div><label>Valor (R$)</label><input id="aj_v" type="number" step="any" value="${Number(c.valor).toFixed(2)}"></div><div><label>Observação</label><input id="aj_o" value="${esc(c.obs || '')}"></div>`;
+    $('df').innerHTML = `<button class="btn sec" onclick="dlg.close()">Cancelar</button><button class="btn gold" onclick="Fin.salvarAjuste('${id}')">Salvar</button>`; $('dlg').showModal();
+  }
+  async function salvarAjuste(id) {
+    const v = parseFloat($('aj_v').value); if (isNaN(v) || v < 0) return toast('Informe o valor.', 1);
+    const base = Number(comCache[id].base) || 0, {error} = await sb.rpc('atualizar_comissao', {cid: id, novo_valor: v, novo_pct: base ? Math.round(v / base * 10000) / 100 : null, confirmar: false, nova_obs: $('aj_o').value || null});
+    $('dlg').close(); toast(error ? error.message : 'Comissão ajustada.', !!error); show();
+  }
+  async function descartarCom(id) { if (!confirm('Descartar este rascunho de comissão?')) return; const {error} = await sb.from('comissoes').delete().eq('id', id); toast(error ? error.message : 'Descartado.', !!error); show(); }
   async function gerarCom() { const {data, error} = await sb.rpc('gerar_comissoes'); toast(error ? error.message : `${data} comissão(ões) gerada(s).`, !!error); show(); }
   async function pagarCom(id) { if (!confirm('Pagar esta comissão? A saída será lançada no caixa.')) return; const {error} = await sb.rpc('pagar_comissao', {cid: id}); toast(error ? error.message : 'Comissão paga e lançada no caixa.', !!error); show(); }
   async function setPct(id, v) { const {error} = await sb.from('profiles').update({comissao_pct: parseFloat(v) || 0}).eq('id', id); toast(error ? error.message : 'Percentual atualizado.', !!error); const p = perfis.find(x => x.id === id); if (p) p.comissao_pct = parseFloat(v) || 0; }
@@ -270,6 +301,6 @@
   }
   async function kdel(id) { if (!confirm('Excluir o cartão? As compras continuam, sem cartão.')) return; const {error} = await sb.from('cartoes_fin').delete().eq('id', id); $('dlg').close(); toast(error ? error.message : 'Excluído.', !!error); await carregarFin(); show(); }
 
-  window.Fin = {baixaOk, cform, csave, cdel, kform, ksave, kdel, pagarFatura, cart: k => { cartSel = k; show(); }, mes: v => { mesF = v || mesF; show(); }, reg: r => { regime = r; show(); }, fform, fsave, fdel, gerarFolha, tab: k => { tab = k; run(); }, pagos, baixar, del, form, save, parcelar, gerar, gerarCom, pagarCom, setPct};
+  window.Fin = {calcCom, confirmarCom, ajustarCom, salvarAjuste, descartarCom, baixaOk, cform, csave, cdel, kform, ksave, kdel, pagarFatura, cart: k => { cartSel = k; show(); }, mes: v => { mesF = v || mesF; show(); }, reg: r => { regime = r; show(); }, fform, fsave, fdel, gerarFolha, tab: k => { tab = k; run(); }, pagos, baixar, del, form, save, parcelar, gerar, gerarCom, pagarCom, setPct};
   window.EXTRA = Object.assign(window.EXTRA || {}, {financeiro: {l: 'Financeiro', run}});
 })();

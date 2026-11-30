@@ -68,7 +68,7 @@
       ...d, comissao_pct: parseFloat($('v_com').value) || 0, pgto_status: $('v_pg').value, forma_pagamento: $('v_fp').value || null, observacoes: $('v_obs').value || null};
     const {error} = await (id ? sb.from('vendas').update(row).eq('id', id) : sb.from('vendas').insert(row));
     if (error) return toast(error.message, 1);
-    $('dlg').close(); toast('Venda salva.'); run();
+    $('dlg').close(); toast(id ? 'Venda salva.' : 'Venda salva. A comissão foi criada em Financeiro › Comissões, para você ajustar e confirmar.'); run();
   }
   async function del(id) { if (!confirm('Excluir esta venda?')) return; const {error} = await sb.from('vendas').delete().eq('id', id); if (error) return toast(error.message, 1); $('dlg').close(); run(); }
 
