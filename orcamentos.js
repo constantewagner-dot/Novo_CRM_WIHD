@@ -96,11 +96,9 @@ Regras: "tipo" do voo é "ida", "volta" ou "trecho". Use datas no formato AAAA-M
   }
   function copiar(t) { navigator.clipboard.writeText(link(t)).then(() => toast('Link copiado.'), () => toast(link(t))); }
   async function zap(id) {
-    const o = lista.find(x => x.id === id); let tel = '';
-    if (o.cliente_id) { const {data} = await sb.from('clientes').select('telefone').eq('id', o.cliente_id).single(); tel = (data?.telefone || '').replace(/\D/g, ''); }
-    if (tel && tel.length <= 11) tel = '55' + tel;
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(`Olá! Preparei o seu orçamento "${o.titulo}": ${link(o.token)}`)}`, '_blank');
-    if (o.status === 'rascunho') sb.from('orcamentos').update({status: 'enviado'}).eq('id', id).then(run);
+    const o = lista.find(x => x.id === id); if (!o.cliente_id) return toast('Vincule um cliente cadastrado ao orçamento para enviar pelo WhatsApp.', 1);
+    const ok = await WaApp.enviarCliente(o.cliente_id, `Olá! Preparei o seu orçamento "${o.titulo}": ${link(o.token)}`);
+    if (ok && o.status === 'rascunho') sb.from('orcamentos').update({status: 'enviado'}).eq('id', id).then(run);
   }
   async function del(id) { if (!confirm('Excluir este orçamento? O link deixará de funcionar.')) return; const {error} = await sb.from('orcamentos').delete().eq('id', id); toast(error ? error.message : 'Excluído.', !!error); run(); }
 

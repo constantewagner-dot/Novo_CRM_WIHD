@@ -51,12 +51,14 @@ dialog::backdrop{background:#0a1a2f99}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 input,select,textarea{background:var(--inp);color:var(--tx)}dialog{background:var(--card);color:var(--tx)}
 :root[data-theme=dark] nav{border-right:1px solid var(--ln)}:root[data-theme=dark] .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
-.mbar{display:none}
+.mbar,#menu_bg{display:none}
+button,.btn,nav a{touch-action:manipulation}
 @media(max-width:800px){
 .mbar{display:flex;position:sticky;top:0;z-index:20;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:10px 14px;margin:-24px -24px 14px}
 .mbar button{background:var(--gold);color:var(--navy);border:0;border-radius:8px;padding:6px 14px;font-weight:700;font-size:1.2rem;cursor:pointer;line-height:1}
 nav{display:none!important}main{padding:24px 14px}.mbar{margin:-24px -14px 14px}
-#app.menu-open nav{display:block!important;position:fixed;top:0;left:0;bottom:0;width:82vw;max-width:300px;height:auto;z-index:30;overflow:auto;box-shadow:0 0 0 100vmax #0009}}
+#app.menu-open nav{display:block!important;position:fixed;top:0;left:0;bottom:0;width:82vw;max-width:300px;height:auto;z-index:30;overflow:auto}
+#app.menu-open #menu_bg{display:block;position:fixed;inset:0;background:#0009;z-index:25}}
 </style>
 </head>
 <body>
@@ -70,13 +72,13 @@ nav{display:none!important}main{padding:24px 14px}.mbar{margin:-24px -14px 14px}
   </form>
 </section>
 
-<div id="app" class="hide">
+<div id="app" class="hide"><div id="menu_bg" onclick="menuToggle()"></div>
   <nav>
     <div class="brand"><h2>WIHD</h2><small>Milhas &amp; Viagens</small></div>
     <div id="menu"></div>
     <a onclick="tema()">◐ Alternar tema</a><a onclick="sair()" style="margin-top:14px;border-top:1px solid var(--navy2)">Sair</a>
   </nav>
-  <main onclick="if ($('app').classList.contains('menu-open')) menuToggle()"><div class="mbar"><button onclick="menuToggle()" aria-label="Abrir ou fechar o menu">☰</button><b id="mbar_t">WIHD</b></div><header class="top"><h2 id="ttl"></h2><div id="acts"></div></header><div id="view"></div></main>
+  <main><div class="mbar"><button onclick="menuToggle()" aria-label="Abrir ou fechar o menu">☰</button><b id="mbar_t">WIHD</b></div><header class="top"><h2 id="ttl"></h2><div id="acts"></div></header><div id="view"></div></main>
 </div>
 <dialog id="dlg"><div class="mh"><h3 id="dt"></h3></div><div class="mb" id="db"></div><div class="mf" id="df"></div></dialog>
 <div id="toast"></div>

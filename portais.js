@@ -25,8 +25,8 @@
   async function abrir(id) { const t = await garantir(id); if (t) window.open(link(t), '_blank'); }
   async function zap(id) {
     const t = await garantir(id); if (!t) return;
-    const {data} = await sb.from('clientes').select('nome,telefone').eq('id', id).single(); let tel = (data?.telefone || '').replace(/\D/g, ''); if (tel && tel.length <= 11) tel = '55' + tel;
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(`Olá, ${(data?.nome || '').split(' ')[0]}! Este é o seu portal na WIHD Milhas e Viagens, com suas viagens, orçamentos e milhas: ${link(t)}`)}`, '_blank');
+    const {data} = await sb.from('clientes').select('nome').eq('id', id).single();
+    await WaApp.enviarCliente(id, `Olá, ${(data?.nome || '').split(' ')[0]}! Este é o seu portal na WIHD Milhas e Viagens, com suas viagens, orçamentos e milhas: ${link(t)}`);
   }
   async function flag(id, k, v) { const {error} = await sb.from('portais').update({[k]: v}).eq('cliente_id', id); if (error) return toast(error.message, 1); rows[id][k] = v; toast('Atualizado.'); }
   async function ativo(id, v) { const {error} = await sb.from('portais').update({ativo: v}).eq('cliente_id', id); if (error) return toast(error.message, 1); rows[id].ativo = v; show(); }
