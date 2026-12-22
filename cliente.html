@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Meu portal · WIHD Milhas e Viagens</title>
+<link rel="icon" type="image/png" href="logo-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--navy:#17304f;--navy2:#244a78;--gold:#c9a13b;--brown:#8a6234;--tx:#1f2a3b;--mut:#66728a;--ln:#dfe4ee;--bg:#f2f4f8;--ok:#2e7d5b;--bad:#b3392f}
@@ -41,7 +42,7 @@ async function iniciar() {
 function abas() { const f = D.flags, a = [['resumo', 'Resumo']]; if (f.viagens) a.push(['viagens', 'Viagens']); if (f.orcamentos) a.push(['orcamentos', 'Orçamentos']); if (D.milhas) a.push(['milhas', 'Milhas']); if (f.chat) a.push(['chat', 'Conversar']); return a; }
 function desenha() {
   const ag = D.agencia || {}, nome = (D.cliente.nome || '').split(' ')[0];
-  document.getElementById('app').innerHTML = `<header><div class="w"><div class="brand"><div class="lg">WIHD</div><div><b>${e(ag.nome || 'WIHD Milhas e Viagens')}</b><div style="color:#cdd6e6;font-size:.9rem">Seu portal do cliente</div></div></div>
+  document.getElementById('app').innerHTML = `<header><div class="w"><div class="brand"><img src="logo-192.png" alt="WIHD" style="width:64px;height:64px"><div><b>${e(ag.nome || 'WIHD Milhas e Viagens')}</b><div style="color:#cdd6e6;font-size:.9rem">Seu portal do cliente</div></div></div>
     <h1>Olá, ${e(nome)}!</h1><p>Acompanhe suas viagens, orçamentos e milhas em um só lugar.</p>${D.atendente ? `<span class="chip">👤 Atendimento por ${e(D.atendente)}</span>` : ''}</div></header>
     <nav>${abas().map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" onclick="ir('${k}')">${l}</button>`).join('')}</nav><main id="p"></main>`;
   painel();

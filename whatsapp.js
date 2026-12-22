@@ -20,7 +20,7 @@
 .wb.out{background:var(--bout);align-self:flex-end}.wb small{display:block;color:var(--mut);font-size:.72rem}
 .wf{display:flex;gap:8px;padding:10px;border-top:1px solid var(--ln);flex-wrap:wrap}.wf textarea{flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px}
 .wf select{padding:8px;border:1px solid var(--ln);border-radius:8px;max-width:160px}.wv{margin:auto;color:var(--mut)}
-@media(max-width:800px){.wa{grid-template-columns:1fr;height:auto}.wl{max-height:260px}.wm{min-height:300px}}`;
+@media(max-width:800px){.wa{grid-template-columns:1fr;height:76vh}.wa.abre .wl{display:none}.wa:not(.abre) .wc{display:none}.wa-back{display:inline-block!important}}.wa-back{display:none}`;
     document.head.appendChild(s);
   }
 
@@ -56,7 +56,7 @@
   function chat() {
     const c = convs.find(x => x.id === atual);
     if (!c) return $('wa_chat').innerHTML = '<p class="wv">Selecione uma conversa</p>';
-    $('wa_chat').innerHTML = `<div class="wh" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span><b>${esc(nomeConv(c))}</b> <small>${c.telefone.startsWith('portal-') ? 'via portal do cliente' : '+' + esc(c.telefone)}</small></span><span><small>Atendente: ${esc(pnome(c.atendente_id) || 'ninguém')}</small> ${c.atendente_id === me.id ? '' : '<button class="btn sm gold" onclick="Wa.assumir()">Assumir atendimento</button>'}</span></div><div class="wm" id="wa_msgs"></div><div id="wa_jan" style="display:none;padding:6px 12px;background:var(--warm);font-size:.85rem"></div>
+    $('wa_chat').innerHTML = `<div class="wh" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span><button class="btn sm sec wa-back" onclick="Wa.voltar()">←</button> <b>${esc(nomeConv(c))}</b> <small>${c.telefone.startsWith('portal-') ? 'via portal do cliente' : '+' + esc(c.telefone)}</small></span><span><small>Atendente: ${esc(pnome(c.atendente_id) || 'ninguém')}</small> ${c.atendente_id === me.id ? '' : '<button class="btn sm gold" onclick="Wa.assumir()">Assumir atendimento</button>'}</span></div><div class="wm" id="wa_msgs"></div><div id="wa_jan" style="display:none;padding:6px 12px;background:var(--warm);font-size:.85rem"></div>
       <div class="wf"><select id="wa_mod" onchange="Wa.modelo()"><option value="">Modelos…</option>${modelos.map(m => `<option value="${m.id}">${esc(m.titulo)}</option>`).join('')}</select>
       <textarea id="wa_txt" rows="2" placeholder="Escreva uma mensagem" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Wa.enviar()}"></textarea><button class="btn gold" onclick="Wa.enviar()">Enviar</button></div>`;
     msgs();
@@ -66,10 +66,10 @@
   async function msgs() {
     const {data} = await sb.from('wa_mensagens').select('*').eq('conversa_id', atual).order('criado_em').limit(300);
     const box = $('wa_msgs'); if (!box) return; const c = convs.find(x => x.id === atual);
-    box.innerHTML = (data || []).map(m => `<div class="wb ${m.direcao}">${esc(m.texto)}<small>${m.direcao === 'out' && m.autor ? esc(pnome(m.autor)) + ' · ' : ''}${hora(m.criado_em)}${m.status === 'portal' ? ' · via portal' : ''} ${m.direcao === 'out' ? tick(m.status) : ''}</small></div>`).join('') || '<p class="wv">Sem mensagens ainda.</p>';
+    box.innerHTML = (data || []).map(m => `<div class="wb ${m.direcao}">${esc(m.texto)}<small>${m.direcao === 'out' && m.autor ? esc(pnome(m.autor)) + ' · ' : ''}${hora(m.criado_em)}${m.status === 'portal' ? ' · via portal' : ''}${m.status === 'app' ? ' · enviada pelo celular' : ''} ${m.direcao === 'out' ? tick(m.status) : ''}</small></div>`).join('') || '<p class="wv">Sem mensagens ainda.</p>';
     box.scrollTop = box.scrollHeight;
     const ult = [...(data || [])].reverse().find(m => m.direcao === 'in');
-    foraJanela = !!c && !c.telefone.startsWith('portal-') && (!ult || Date.now() - new Date(ult.criado_em).getTime() > 864e5);
+    foraJanela = !!c && cfgWa.provider !== 'zapi' && !c.telefone.startsWith('portal-') && (!ult || Date.now() - new Date(ult.criado_em).getTime() > 864e5);
     const j = $('wa_jan'); if (j) { j.style.display = foraJanela ? 'block' : 'none'; j.textContent = ult ? 'Mais de 24h sem mensagem do cliente: o WhatsApp só permite enviar o modelo aprovado.' : 'O cliente ainda não respondeu: o primeiro contato é feito com o modelo aprovado do WhatsApp.'; }
   }
 
@@ -79,7 +79,7 @@
   }
 
   async function abrir(id) {
-    atual = id; chat();
+    atual = id; document.querySelector('.wa')?.classList.add('abre'); chat();
     await sb.from('wa_conversas').update({nao_lidas: 0}).eq('id', id);
     await loadConvs(); lista();
   }
@@ -127,21 +127,36 @@
     }
     toast(erroWa(r), 1); return false;
   }
+  function urlWebhook() { const v = ($('wc_v')?.value || '').trim(), z = $('wc_prov')?.value === 'zapi'; return SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/wa-webhook' + (z ? '?s=' + encodeURIComponent(v) : ''); }
+  function provTroca() { const z = $('wc_prov').value === 'zapi'; $('wc_zapi').style.display = z ? 'contents' : 'none'; $('wc_meta').style.display = z ? 'none' : 'contents'; $('wc_zb').style.display = z ? 'contents' : 'none'; $('wc_url').value = urlWebhook(); }
   function configurar() {
-    const c = cfgWa || {}, url = SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/wa-webhook', vt = c.verify_token || ('wihd-' + Math.random().toString(36).slice(2, 10));
-    $('dt').textContent = 'Configurar WhatsApp (API oficial da Meta)';
-    $('db').innerHTML = `<div class="w" style="font-size:.9rem;color:var(--mut)">1) Em developers.facebook.com crie um app “Business” com o produto WhatsApp. 2) Copie o <b>token de acesso permanente</b> e o <b>ID do número de telefone</b>. 3) Em WhatsApp › Configuração › Webhook, cole a URL e a frase abaixo e assine o campo <b>messages</b>. Salve antes de testar.</div>
-      <div class="w"><label>URL do webhook (cole na Meta)</label><input readonly value="${esc(url)}" onclick="this.select()"></div><div class="w"><label>Frase de verificação (cole na Meta)</label><input id="wc_v" value="${esc(vt)}"></div>
-      <div class="w"><label>Token de acesso permanente ${c.token_salvo ? '(já salvo; deixe em branco para manter)' : ''}</label><input id="wc_t" type="password" autocomplete="off"></div>
-      <div><label>ID do número de telefone</label><input id="wc_p" value="${esc(c.phone_id || '')}"></div><div><label>Variáveis do modelo</label><select id="wc_x"><option value="0">0 (sem variáveis)</option><option value="1" ${c.template_vars == 1 ? 'selected' : ''}>1 (nome do cliente)</option></select></div>
-      <div><label>Modelo aprovado (nome)</label><input id="wc_n" value="${esc(c.template_nome || 'hello_world')}"></div><div><label>Idioma do modelo</label><input id="wc_l" value="${esc(c.template_idioma || 'en_US')}"></div><div class="w" id="wc_r"></div>`;
-    $('df').innerHTML = '<button class="btn sec" onclick="dlg.close()">Fechar</button><button class="btn sec" onclick="Wa.testar()">Testar conexão</button><button class="btn gold" onclick="Wa.salvarCfg()">Salvar</button>'; $('dlg').showModal();
+    const c = cfgWa || {}, prov = c.provider || 'zapi', vt = c.verify_token || ('wihd' + Math.random().toString(36).slice(2, 10));
+    $('dt').textContent = 'Configurar WhatsApp';
+    $('db').innerHTML = `<div class="w"><label>Como conectar</label><select id="wc_prov" onchange="Wa.provTroca()"><option value="zapi" ${prov === 'zapi' ? 'selected' : ''}>Celular + aplicativo juntos, por QR code (Z-API)</option><option value="meta" ${prov === 'meta' ? 'selected' : ''}>API oficial da Meta (coexistência com WhatsApp Business)</option></select></div>
+      <div class="w"><label>Frase secreta do webhook (protege o recebimento)</label><input id="wc_v" value="${esc(vt)}" oninput="Wa.provTroca()"></div>
+      <div class="w"><label>URL do webhook (cole no provedor)</label><input id="wc_url" readonly onclick="this.select()"></div>
+      <div id="wc_zapi" style="display:${prov === 'zapi' ? 'contents' : 'none'}"><div class="w" style="font-size:.9rem;color:var(--mut)">No z-api.io crie uma instância e copie o <b>ID da instância</b>, o <b>token da instância</b> e o <b>token de segurança da conta</b>. Salve, clique em <b>Conectar por QR code</b> e escaneie com o celular (WhatsApp › Aparelhos conectados). Depois clique em <b>Ativar recebimento</b>.</div>
+        <div><label>ID da instância</label><input id="wc_zi" value="${esc(c.zapi_instance || '')}"></div><div><label>Token da instância ${c.zapi_salvo ? '(salvo)' : ''}</label><input id="wc_zt" type="password" autocomplete="off" placeholder="${c.zapi_salvo ? 'deixe em branco para manter' : ''}"></div>
+        <div class="w"><label>Token de segurança da conta (Client-Token, se ativado)</label><input id="wc_zc" type="password" autocomplete="off" placeholder="deixe em branco para manter"></div></div>
+      <div id="wc_meta" style="display:${prov === 'meta' ? 'contents' : 'none'}"><div class="w" style="font-size:.9rem;color:var(--mut)">Cole o token permanente e o ID do número da Meta. Para usar o mesmo número no celular, o número deve estar no <b>WhatsApp Business</b> e ter sido conectado pela <b>coexistência</b>. Na Meta, assine o campo <b>messages</b> (e <b>smb_message_echoes</b> para ver o que você envia pelo celular).</div>
+        <div class="w"><label>Token de acesso permanente ${c.token_salvo ? '(salvo; deixe em branco para manter)' : ''}</label><input id="wc_t" type="password" autocomplete="off"></div>
+        <div><label>ID do número de telefone</label><input id="wc_p" value="${esc(c.phone_id || '')}"></div><div><label>Variáveis do modelo</label><select id="wc_x"><option value="0">0 (sem variáveis)</option><option value="1" ${c.template_vars == 1 ? 'selected' : ''}>1 (nome do cliente)</option></select></div>
+        <div><label>Modelo aprovado (nome)</label><input id="wc_n" value="${esc(c.template_nome || 'hello_world')}"></div><div><label>Idioma do modelo</label><input id="wc_l" value="${esc(c.template_idioma || 'en_US')}"></div></div>
+      <div class="w" id="wc_r"></div>`;
+    $('df').innerHTML = '<span style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button class="btn sec" onclick="dlg.close()">Fechar</button><button class="btn sec" onclick="Wa.testar()">Testar conexão</button><span id="wc_zb" style="display:contents"><button class="btn sec" onclick="Wa.qr()">Conectar por QR code</button><button class="btn sec" onclick="Wa.webhooks()">Ativar recebimento</button></span><button class="btn gold" onclick="Wa.salvarCfg()">Salvar</button></span>';
+    $('dlg').showModal(); provTroca();
   }
   async function salvarCfg() {
-    const {error} = await sb.rpc('wa_config_salvar', {p_token: $('wc_t').value.trim(), p_phone: $('wc_p').value.trim(), p_verify: $('wc_v').value.trim(), p_tpl: $('wc_n').value.trim(), p_lang: $('wc_l').value.trim(), p_vars: parseInt($('wc_x').value) || 0});
-    if (error) return toast(error.message, 1); const st = await sb.rpc('wa_config_status'); cfgWa = st.data || {}; $('wc_t').value = ''; if ($('wa_st')) $('wa_st').textContent = cfgWa.configurado ? '● WhatsApp conectado' : '○ WhatsApp não configurado'; toast('Configuração salva.');
+    const v = id => $(id)?.value?.trim() ?? '';
+    const {error} = await sb.rpc('wa_config_salvar', {p_token: v('wc_t'), p_phone: v('wc_p'), p_verify: v('wc_v'), p_tpl: v('wc_n'), p_lang: v('wc_l'), p_vars: parseInt(v('wc_x')) || 0, p_provider: v('wc_prov'), p_zi: v('wc_zi'), p_zt: v('wc_zt'), p_zc: v('wc_zc')});
+    if (error) return toast(error.message, 1); const st = await sb.rpc('wa_config_status'); cfgWa = st.data || {}; if ($('wa_st')) $('wa_st').textContent = cfgWa.configurado ? '● WhatsApp conectado' : '○ WhatsApp não configurado'; toast('Configuração salva. Agora teste a conexão.');
   }
   async function testar() { $('wc_r').textContent = 'Testando…'; const r = await chamar({ping: true}); $('wc_r').innerHTML = r.ok ? `✅ Conectado: ${esc(r.nome || '')} ${esc(r.numero || '')}` : `❌ ${esc(erroWa(r))}`; }
+  async function conectarQR() {
+    $('wc_r').textContent = 'Gerando QR code…'; const r = await chamar({acao: 'zapi_qr'});
+    $('wc_r').innerHTML = r.ok ? `<div style="text-align:center"><img alt="QR code" style="max-width:260px;background:#fff;padding:8px;border-radius:8px" src="${String(r.imagem).startsWith('data:') ? r.imagem : 'data:image/png;base64,' + r.imagem}"><div style="color:var(--mut);font-size:.9rem">No celular: WhatsApp › Aparelhos conectados › Conectar um aparelho. O código expira em poucos segundos; se falhar, gere outro.</div></div>` : `❌ ${esc(erroWa(r))}`;
+  }
+  async function ativarWebhooks() { $('wc_r').textContent = 'Configurando…'; const r = await chamar({acao: 'webhooks', url: urlWebhook()}); $('wc_r').innerHTML = r.ok ? '✅ Recebimento ativado (mensagens recebidas, enviadas pelo celular e status).' : `❌ ${esc(erroWa(r))}`; }
 
   function nova() {
     $('dt').textContent = 'Nova conversa';
@@ -166,6 +181,7 @@
   }
 
   window.WaApp = {enviarCliente};
-  window.Wa = {config: configurar, salvarCfg, testar, assumir, aba: k => { aba = k; run(); }, lista, abrir, modelo, enviar, nova, criar};
+  function voltar() { document.querySelector('.wa')?.classList.remove('abre'); atual = null; lista(); chat(); }
+  window.Wa = {voltar, config: configurar, salvarCfg, testar, provTroca, qr: conectarQR, webhooks: ativarWebhooks, assumir, aba: k => { aba = k; run(); }, lista, abrir, modelo, enviar, nova, criar};
   window.EXTRA = Object.assign(window.EXTRA || {}, {whatsapp: {l: 'WhatsApp', run}});
 })();

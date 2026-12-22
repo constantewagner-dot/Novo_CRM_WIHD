@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orçamento de viagem</title>
+<link rel="icon" type="image/png" href="logo-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--navy:#17304f;--gold:#c9a13b;--brown:#8a6234;--tx:#1f2a3b;--mut:#66728a;--ln:#dfe4ee;--bg:#fbfaf7}
@@ -8,8 +9,7 @@ h1,h2{font-family:'Playfair Display',Georgia,serif;font-weight:700;color:var(--n
 nav{position:sticky;top:0;z-index:5;background:#fffffff2;backdrop-filter:blur(6px);border-bottom:1px solid var(--ln);display:flex;justify-content:center;gap:28px;padding:14px 12px;flex-wrap:wrap}
 nav a{color:var(--navy);text-decoration:none;font-weight:600}nav a:hover{color:var(--gold)}
 .w{max-width:860px;margin:auto;padding:0 18px}.c{text-align:center}.cod{font:13px ui-monospace,Menlo,monospace;color:var(--mut);padding-top:18px}
-.logo{width:120px;height:120px;border-radius:50%;border:3px solid var(--gold);margin:18px auto 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff}
-.logo b{font-family:'Playfair Display',serif;font-size:2rem;color:var(--navy);line-height:1}.logo i{font:italic 600 .8rem Georgia,serif;color:var(--brown)}
+.logo{width:150px;height:150px;margin:16px auto 10px;display:block}
 h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1}.sub{color:var(--mut);margin:6px 0}
 .hero{height:340px;border-radius:18px;margin:22px 0 6px;background:linear-gradient(135deg,var(--navy),#2c5a8c 60%,var(--gold));background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:#fff;font:700 clamp(2rem,8vw,3.6rem) 'Playfair Display',serif;letter-spacing:.06em}
 section{padding:46px 0 6px}section h2{font-size:2.2rem;text-align:center}section .sub{text-align:center;margin-bottom:18px}
@@ -65,7 +65,7 @@ const tipoL = t => ({ida: 'IDA', volta: 'VOLTA'}[t] || 'TRECHO');
   app.className = ''; app.style.cssText = '';
   app.innerHTML = `<nav>${voos.length ? '<a href="#voos">Voos</a>' : ''}${hots.length ? '<a href="#hospedagem">Hospedagem</a>' : ''}<a href="#resumo">Resumo</a><a href="#valores">Valores</a></nav>
   <div class="w"><div class="cod">#${e(o.codigo)}</div>
-  <div class="c"><div class="logo"><b>WIHD</b><i>Milhas &amp; Viagens</i></div><h1>${e(o.titulo)}</h1><div class="sub" style="font-size:1.2rem">${e(d.cliente_nome || '')}</div><div class="sub">${pax(d)}</div></div>
+  <div class="c"><img class="logo" src="logo.png" alt="WIHD Milhas e Viagens"><h1>${e(o.titulo)}</h1><div class="sub" style="font-size:1.2rem">${e(d.cliente_nome || '')}</div><div class="sub">${pax(d)}</div></div>
   <div class="hero" ${d.capa ? `style="background-image:url('${e(d.capa)}')"` : ''}>${d.capa ? '' : rota}</div>
   ${voos.length ? `<section id="voos"><h2>Voos</h2><div class="sub">${pax(d)}</div>${voos.map(voo).join('')}<div class="pax">Passageiros <b>${pax(d)}</b></div></section>` : ''}
   ${hots.length ? `<section id="hospedagem"><h2>Hospedagem</h2><div class="sub">${pax(d)}</div>${hots.map(hot).join('')}</section>` : ''}

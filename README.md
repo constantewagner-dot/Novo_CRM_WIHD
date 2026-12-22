@@ -1,74 +1,38 @@
 # WIHD Milhas e Viagens · CRM
 
-CRM da agência: clientes, funis de vendas, vendas com lucro e margem, acompanhamento de voos/hospedagens/transportes/cruzeiros/seguros,
-mapa de viagens, milhas (contas, cartões, transferências, agendamentos, clubes), financeiro (fluxo de caixa, contas, faturas, folha, comissões),
-WhatsApp e portal do cliente. Banco no **Supabase**, site estático no **GitHub Pages**.
-
+Site estático (GitHub Pages) + banco, login e funções no Supabase.
 - Site: https://constantewagner-dot.github.io/Novo_CRM_WIHD/
 - Repositório: https://github.com/constantewagner-dot/Novo_CRM_WIHD
 - Supabase: https://wenlnoiqzaasuogvhuoq.supabase.co
 
-## Passo a passo (primeira vez)
+## 1. Atualizar o site (sem colar nada)
+Extraia o zip e, no GitHub, use *Add file › Upload files* arrastando **todo o conteúdo da pasta** (inclusive as pastas `supabase`, `scripts` e `.github`). Confirme com *Commit changes*.
+O pacote **não inclui o `config.js`**: o seu, que já tem a chave, continua valendo. (`config.exemplo.js` é só um modelo.)
 
-### 1. Banco de dados (Supabase)
-1. Abra o projeto no Supabase › **SQL Editor** › New query.
-2. Cole todo o conteúdo de `supabase/00_executar_tudo.sql` e clique em **Run**. Rode **uma única vez**.
+## 2. Banco e funções atualizados automaticamente (configuração única)
+O arquivo `.github/workflows/supabase.yml` aplica o SQL pendente e publica as funções do Supabase a cada envio ao GitHub — sem copiar e colar SQL nem código.
+1. Supabase › ícone da conta › **Access Tokens** › *Generate new token* › copie o token.
+2. GitHub › repositório › **Settings › Secrets and variables › Actions › New repository secret**: nome `SUPABASE_ACCESS_TOKEN`, valor = o token.
+3. Aba **Actions › Supabase (banco e funções) › Run workflow** (ou qualquer novo envio). Veja o resultado verde.
+Scripts SQL já aplicados antes (manualmente) são reconhecidos e não são refeitos. Se o upload da pasta `.github` não for aceito, crie o arquivo pelo botão *Add file › Create new file* com o nome `.github/workflows/supabase.yml`.
 
-### 2. Autenticação (Supabase)
-1. **Authentication › URL Configuration**: em *Site URL* coloque `https://constantewagner-dot.github.io/Novo_CRM_WIHD/` e adicione a mesma URL em *Redirect URLs*.
-2. **Authentication › Users › Add user**: crie os usuários (2 ou 3), com e-mail e senha, marcando *Auto Confirm User*.
-   O **primeiro usuário criado vira administrador**. Os demais entram como vendedor e você muda o perfil em *Colaboradores*.
-3. Recomendado: em *Authentication › Providers › Email*, desative “Allow new users to sign up” para que ninguém de fora crie conta.
+Alternativa manual: cole `supabase/00_executar_tudo.sql` no SQL Editor (instalação nova) e publique as funções de `supabase/functions` pelo painel.
 
-### 3. Chave do projeto
-1. Supabase › **Project Settings › API** › copie a chave **anon public**.
-2. Abra `config.js` e troque `COLE_AQUI_A_CHAVE_ANON_PUBLIC` pela chave. A URL já está preenchida.
-   A chave anon é pública por desenho e a segurança vem das regras RLS do banco. **Nunca use a `service_role`.**
+## 3. Primeiro uso
+- Authentication › URL Configuration: *Site URL* e *Redirect URLs* = endereço do site.
+- Crie o primeiro usuário em Authentication › Users (*Auto Confirm User*): ele vira administrador. Depois, crie os demais em **Colaboradores › + Novo colaborador**.
+- Importar o backup antigo: abra `migrar.html` (uma vez) e depois apague-o. Nunca envie arquivos `backup*.json` ao GitHub.
 
-### 4. Publicar no GitHub
-```bash
-cd wihd-crm
-git init
-git branch -M main
-git remote add origin https://github.com/constantewagner-dot/Novo_CRM_WIHD.git
-git add .
-git commit -m "CRM WIHD"
-git push -u origin main
-```
-(ou envie os arquivos pelo botão *Add file › Upload files* no GitHub). Depois: **Settings › Pages › Build and deployment › Deploy from a branch › main / (root) › Save**.
-Em 1 a 2 minutos o site abre em `https://constantewagner-dot.github.io/Novo_CRM_WIHD/`.
+## 4. WhatsApp: celular e aplicativo juntos
+Em *WhatsApp › Configurar WhatsApp* (administrador):
+- **QR code (Z-API):** o celular continua com o WhatsApp normal. Crie uma instância em z-api.io, cole ID, token e token de segurança, salve, *Conectar por QR code* e escaneie (WhatsApp › Aparelhos conectados), depois *Ativar recebimento*. O que você enviar pelo celular também aparece no CRM. Não é oficial da Meta: evite disparos em massa.
+- **API oficial com coexistência:** o número fica no app *WhatsApp Business* e é conectado à Cloud API por um parceiro da Meta. Cole token e ID do número; assine `messages` e `smb_message_echoes`. Texto livre só até 24h após a última mensagem do cliente; depois, modelo aprovado.
 
-### 5. Importar o backup do sistema antigo (uma vez)
-1. Abra `…/migrar.html` no site (ou localmente), entre como administrador, escolha o arquivo de backup `.json` e importe.
-2. Depois **apague `migrar.html`** do repositório. **Não suba o arquivo de backup** (o `.gitignore` já bloqueia `backup*.json`).
+## 5. Google Agenda
+Crie um *Client ID OAuth (Aplicativo da Web)* no Google Cloud (ative a Google Calendar API; origem autorizada `https://constantewagner-dot.github.io`). Cole em *Agenda › Configurar Google* e cada usuário clica em *Conectar Google Agenda*.
 
-### 6. WhatsApp com a API oficial (opcional)
-Sem isso, o botão Enviar abre o WhatsApp e registra a mensagem. Para receber e enviar dentro do CRM:
-```bash
-supabase login
-supabase link --project-ref wenlnoiqzaasuogvhuoq
-supabase functions deploy wa-webhook --no-verify-jwt
-supabase functions deploy wa-send
-supabase secrets set WA_TOKEN=... WA_PHONE_ID=... WA_VERIFY_TOKEN=uma-frase-sua
-```
-No painel da Meta, cadastre o webhook `https://wenlnoiqzaasuogvhuoq.supabase.co/functions/v1/wa-webhook` com a mesma frase e assine o evento `messages`.
-
-## Estrutura
-| Arquivo | Função |
-|---|---|
-| `index.html` | App principal (login, menu, dashboard, clientes, tarefas, colaboradores, tema) |
-| `config.js` | URL e chave do Supabase |
-| `funil.js` | CRM em funis (kanban) |
-| `vendas.js` | Vendas com custo, lucro e margem |
-| `acompanhamentos.js` | Voos, hospedagens, transportes, cruzeiros, seguros, adicionais |
-| `mapa.js` | Mapa de viagens |
-| `milhas.js` | Milhas |
-| `financeiro.js` | Financeiro |
-| `whatsapp.js` | Chat WhatsApp |
-| `portal.html` | Portal do cliente (link por viagem) |
-| `migrar.html` | Importação única do backup antigo (apagar depois) |
-| `supabase/` | SQL (`00_executar_tudo.sql`) e funções do WhatsApp |
+## 6. Celular
+O menu é retrátil (☰). Pelo navegador, use *Adicionar à tela inicial* para instalar com o logo.
 
 ## Segurança
-- Todas as tabelas têm RLS: só usuários ativos acessam; só o administrador exclui; financeiro só para admin e financeiro.
-- Troque qualquer senha que tenha sido compartilhada em conversas ou e-mails.
+Todas as tabelas têm RLS; só usuários ativos acessam; só o administrador exclui; financeiro só para admin e financeiro. A chave `anon/publishable` é pública por desenho; nunca coloque a `service_role` ou o token do Supabase em arquivos do site.

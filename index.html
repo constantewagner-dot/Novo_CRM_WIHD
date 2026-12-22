@@ -15,8 +15,8 @@ h1,h2,h3{font-family:'Bebas Neue',sans-serif;font-weight:400;letter-spacing:.04e
 button,input,select,textarea{font:inherit}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .hide{display:none!important}
 #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.lbox{--w:min(440px,92vw);width:var(--w);aspect-ratio:1;box-sizing:border-box;background:var(--card);border:2px solid var(--gold);border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 calc(var(--w)*.17);gap:8px;text-align:center}
-.lbox h1{font-size:3rem;color:var(--head);line-height:1}.lbox .sub{font-family:cursive;color:var(--brown);font-size:1.3rem;margin-bottom:6px}
+.lbox{width:min(380px,92vw);box-sizing:border-box;background:var(--card);border:2px solid var(--gold);border-radius:24px;display:flex;flex-direction:column;align-items:center;padding:26px 28px 28px;gap:8px;text-align:center}
+
 .lbox input{width:100%;padding:9px 12px;border:1px solid var(--ln);border-radius:8px}
 #app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
 nav{background:var(--navy);color:#fff;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
@@ -65,7 +65,7 @@ nav{display:none!important}main{padding:24px 14px}.mbar{margin:-24px -14px 14px}
 
 <section id="login">
   <form class="lbox" id="lform">
-    <h1>WIHD</h1><div class="sub">Milhas &amp; Viagens</div>
+    <img src="logo.png" alt="WIHD Milhas e Viagens" style="width:230px;max-width:70vw;height:auto;margin-bottom:6px">
     <input id="le" type="email" placeholder="E-mail" required autocomplete="username">
     <input id="lp" type="password" placeholder="Senha" required autocomplete="current-password">
     <button class="btn gold" style="width:100%">Entrar</button>
@@ -74,11 +74,11 @@ nav{display:none!important}main{padding:24px 14px}.mbar{margin:-24px -14px 14px}
 
 <div id="app" class="hide"><div id="menu_bg" onclick="menuToggle()"></div>
   <nav>
-    <div class="brand"><h2>WIHD</h2><small>Milhas &amp; Viagens</small></div>
+    <div class="brand" style="text-align:center"><img src="logo.png" alt="WIHD Milhas e Viagens" style="width:112px;height:auto"></div>
     <div id="menu"></div>
     <a onclick="tema()">◐ Alternar tema</a><a onclick="sair()" style="margin-top:14px;border-top:1px solid var(--navy2)">Sair</a>
   </nav>
-  <main><div class="mbar"><button onclick="menuToggle()" aria-label="Abrir ou fechar o menu">☰</button><b id="mbar_t">WIHD</b></div><header class="top"><h2 id="ttl"></h2><div id="acts"></div></header><div id="view"></div></main>
+  <main><div class="mbar"><button onclick="menuToggle()" aria-label="Abrir ou fechar o menu">☰</button><img src="logo-64.png" alt="" style="width:34px;height:34px"><b id="mbar_t">WIHD</b></div><header class="top"><h2 id="ttl"></h2><div id="acts"></div></header><div id="view"></div></main>
 </div>
 <dialog id="dlg"><div class="mh"><h3 id="dt"></h3></div><div class="mb" id="db"></div><div class="mf" id="df"></div></dialog>
 <div id="toast"></div>
