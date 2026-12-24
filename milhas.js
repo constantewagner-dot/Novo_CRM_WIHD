@@ -13,15 +13,15 @@
 
   function defs() {
     Object.assign(ENT, {
-      contas: {l:'Contas', tb:'milhas_contas', order:'criado_em', f:[CLI,{k:'programa',l:'Programa',t:'sel',o:PROG},{k:'login',l:'Login / nº fidelidade'},{k:'saldo',l:'Saldo (milhas)',t:'number'},{k:'custo_milheiro',l:'Custo do milheiro (R$)',t:'number'},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['cliente_id','programa','login','saldo','custo_milheiro']},
+      contas: {l:'Contas', tb:'milhas_contas', order:'criado_em', f:[CLI,{k:'programa',l:'Programa',t:'sel',o:PROG},{k:'login',l:'Nº no programa de fidelidade (nunca guarde senhas aqui)'},{k:'saldo',l:'Saldo (milhas)',t:'number'},{k:'custo_milheiro',l:'Custo do milheiro (R$)',t:'number'},{k:'categoria',l:'Categoria / status (ex.: Diamante, Black)'},{k:'validade',l:'Vencimento das milhas',t:'date'},{k:'limite_passageiros_ano',l:'Limite de passageiros por ano',t:'number'},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['cliente_id','programa','login','saldo','custo_milheiro','categoria','validade']},
       cartoes: {l:'Cartões', tb:'milhas_cartoes', order:'criado_em', f:[CLI,{k:'banco',l:'Banco'},{k:'nome',l:'Nome do cartão'},{k:'bandeira',l:'Bandeira',t:'sel',o:['Visa','Mastercard','American Express','Elo','Hipercard','Diners Club']},{k:'final',l:'Final (4 dígitos)'},{k:'limite',l:'Limite (R$)',t:'number'},{k:'pontos_por_real',l:'Pontos por real',t:'number'},{k:'programa',l:'Programa',t:'sel',o:PROG}], cols:['cliente_id','banco','nome','bandeira','final','limite','programa']},
       clubes: {l:'Clubes', tb:'milhas_clubes', order:'criado_em', f:[CLI,{k:'clube',l:'Clube'},{k:'programa',l:'Programa',t:'sel',o:PROG},{k:'milhas_mensais',l:'Milhas por mês',t:'number'},{k:'valor_mensal',l:'Valor mensal (R$)',t:'number'},{k:'renovacao',l:'Próxima renovação',t:'date'}], cols:['cliente_id','clube','programa','milhas_mensais','valor_mensal','renovacao']},
-      emissoes: {l:'Emissões', tb:'milhas_emissoes', order:'data', f:[CLI,{k:'programa',l:'Programa',t:'sel',o:PROG},{k:'data',l:'Data',t:'date'},{k:'localizador',l:'Localizador'},{k:'origem',l:'Origem'},{k:'destino',l:'Destino'},{k:'milhas',l:'Milhas utilizadas',t:'number',req:1},{k:'taxas',l:'Taxas (R$)',t:'number'},{k:'valor_mercado',l:'Valor de mercado (R$)',t:'number',req:1},{k:'custo_milha',l:'Custo da milha (vazio = padrão)',t:'number'},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['data','cliente_id','programa','origem','destino','milhas','taxas','valor_mercado']}
+      emissoes: {l:'Emissões', tb:'milhas_emissoes', order:'data', f:[CLI,{k:'programa',l:'Programa',t:'sel',o:PROG},{k:'conta_id',l:'Conta de milhas usada (debita o saldo)',t:'conta'},{k:'passageiro',l:'Passageiro'},{k:'data',l:'Data',t:'date'},{k:'localizador',l:'Localizador'},{k:'origem',l:'Origem'},{k:'destino',l:'Destino'},{k:'milhas',l:'Milhas utilizadas',t:'number',req:1},{k:'taxas',l:'Taxas (R$)',t:'number'},{k:'valor_mercado',l:'Valor de mercado (R$)',t:'number',req:1},{k:'custo_milha',l:'Custo da milha (vazio = padrão)',t:'number'},{k:'observacoes',l:'Observações',t:'area',w:1}], cols:['data','cliente_id','programa','passageiro','origem','destino','milhas','taxas','valor_mercado']}
     });
     ['contas','cartoes','clubes','emissoes'].forEach(k => ENT[k].box = 'lbox');
   }
 
-  async function loadContas() { const {data} = await sb.from('milhas_contas').select('*').order('programa'); contas = data || []; }
+  async function loadContas() { const {data} = await sb.from('milhas_contas').select('*').order('programa'); contas = data || []; window._contas = contas; }
 
   async function run() {
     defs();
@@ -92,7 +92,7 @@
       <div><label>Tipo</label><select id="m_tipo">${selOpts(['compra','bonus','emissao','venda','expiracao'])}</select></div>
       <div><label>Quantidade de milhas *</label><input id="m_qtd" type="number" min="1"></div>
       <div><label>Custo (R$)</label><input id="m_custo" type="number" step="any" value="0"></div>
-      <div><label>${ag ? 'Data agendada' : 'Data'}</label><input id="m_data" type="date" value="${hojeISO()}"></div>
+      <div><label>${ag ? 'Data agendada' : 'Data'}</label><input id="m_data" type="date" value="${hojeISO()}"></div><div><label>Validade das milhas (opcional)</label><input id="m_val" type="date"></div>
       <div class="w"><label>Descrição</label><input id="m_desc"></div><div class="w"><label><input type="checkbox" id="m_fin" style="width:auto"> Registrar o custo como despesa no financeiro</label></div>`;
     $('df').innerHTML = `<button class="btn sec" onclick="dlg.close()">Cancelar</button><button class="btn gold" onclick="Milhas.saveMov(${ag})">Salvar</button>`;
     $('dlg').showModal();
@@ -100,7 +100,7 @@
   async function saveMov(ag) {
     const q = Math.abs(parseInt($('m_qtd').value)), conta = $('m_conta').value, tipo = $('m_tipo').value;
     if (!conta || !q) return toast('Escolha a conta e a quantidade.', 1);
-    const {error} = await sb.from('milhas_movimentos').insert({conta_id:conta, tipo, quantidade:SAIDA.includes(tipo) ? -q : q, custo:g('m_custo'), data:$('m_data').value, descricao:$('m_desc').value || null, agendado:ag});
+    const {error} = await sb.from('milhas_movimentos').insert({conta_id:conta, tipo, quantidade:SAIDA.includes(tipo) ? -q : q, custo:g('m_custo'), data:$('m_data').value, descricao:$('m_desc').value || null, validade:$('m_val').value || null, agendado:ag});
     if (error) return toast(error.message, 1);
     if ($('m_fin')?.checked) await despesa(g('m_custo'), $('m_desc').value || 'Compra de milhas · ' + cl(conta), $('m_data').value);
     $('dlg').close(); toast(ag ? 'Agendado.' : 'Saldo atualizado.'); show();
@@ -116,7 +116,7 @@
       <div class="w"><label>Conta de origem (pontos)</label><select id="t_o" onchange="Milhas.prevT()">${contaOpts()}</select></div>
       <div><label>Paridade (milhas por ponto)</label><input id="t_par" type="number" step="any" value="1"></div><div><label>Bônus (%)</label><input id="t_b" type="number" step="any" value="0"></div>
       <div class="w"><label>Contas de destino e pontos de cada uma</label><div id="t_dest"></div><button class="btn sm sec" type="button" onclick="Milhas.addDest()">+ outra conta de destino</button></div>
-      <div><label>Custo da compra dos pontos (R$) — opcional</label><input id="t_custo" type="number" step="any" value="0"></div><div><label>Data</label><input id="t_data" type="date" value="${hojeISO()}"></div>
+      <div><label>Custo da compra dos pontos (R$) — opcional</label><input id="t_custo" type="number" step="any" value="0"></div><div><label>Validade das milhas (opcional)</label><input id="t_val" type="date"></div><div><label>Data</label><input id="t_data" type="date" value="${hojeISO()}"></div>
       <div class="w"><label><input type="checkbox" id="t_fin" checked style="width:auto"> Registrar esta compra como despesa no financeiro</label></div>
       <div class="w"><label><input type="checkbox" id="t_conf" checked style="width:auto"> Exigir confirmação da queda dos pontos (as milhas só entram no saldo depois de confirmadas em Agendamentos)</label></div>
       <div class="w"><label>Descrição (opcional)</label><input id="t_desc"></div><div class="w" id="t_prev" style="background:var(--soft);border-radius:8px;padding:10px"></div>
@@ -141,7 +141,7 @@
     if (Number(co.saldo) < tot) return toast('Saldo insuficiente na conta de origem.', 1);
     const desc = $('t_desc').value || 'Transferência de ' + cl(o);
     const rows = [{conta_id: o, tipo: 'transferencia', quantidade: -tot, data, agendado: false, bonus_pct: b, descricao: desc}].concat(dest.map(x => ({conta_id: x.c, tipo: 'transferencia', quantidade: Math.round(x.q * par * (1 + b / 100)),
-      custo: custo ? Math.round(custo * x.q / tot * 100) / 100 : 0, bonus_pct: b, data, agendado: conf, descricao: desc})));
+      custo: custo ? Math.round(custo * x.q / tot * 100) / 100 : 0, bonus_pct: b, data, validade: $('t_val').value || null, agendado: conf, descricao: desc})));
     const {error} = await sb.from('milhas_movimentos').insert(rows);
     if (error) return toast(error.message, 1);
     if ($('t_fin').checked) await despesa(custo, desc, data);

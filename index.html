@@ -188,7 +188,7 @@ async function list(m) {
   window._rows = data;
   const lab = c => c === 'cliente_id' ? 'Cliente' : c === 'portal' ? 'Portal' : (E.f.find(f => f.k === c)?.l || (c === 'codigo' ? 'Código' : c));
   const cell = (r, c) => c === 'cliente_id' ? esc(cn(r[c])) : c === 'portal' ? `<button class="btn sm sec" onclick="portal('${r.portal_token}')">Copiar link</button>` :
-    /^(valor|valor_mensal|taxas|valor_mercado|limite|custo_milheiro)$/.test(c) ? brl(r[c]) : /^(saldo|milhas|milhas_mensais)$/.test(c) ? Number(r[c] || 0).toLocaleString('pt-BR') : /^(data|data_venda|data_ida|data_volta|prazo|renovacao|vencimento|aniversario|criado_em|pago_em|checkin|checkout)$/.test(c) ? dt(r[c]) : c === 'comissao_pct' ? r[c] + '%' : typeof r[c] === 'boolean' ? (r[c] ? 'Sim' : 'Não') : esc(r[c] ?? '—');
+    /^(valor|valor_mensal|taxas|valor_mercado|limite|custo_milheiro)$/.test(c) ? brl(r[c]) : /^(saldo|milhas|milhas_mensais)$/.test(c) ? Number(r[c] || 0).toLocaleString('pt-BR') : /^(data|data_venda|data_ida|data_volta|prazo|renovacao|vencimento|aniversario|criado_em|pago_em|checkin|checkout|validade|renovacao)$/.test(c) ? dt(r[c]) : c === 'comissao_pct' ? r[c] + '%' : typeof r[c] === 'boolean' ? (r[c] ? 'Sim' : 'Não') : esc(r[c] ?? '—');
   $(E.box || 'view').innerHTML = `<div class="bar"><input id="q" placeholder="Buscar…" oninput="filt()"></div><div class="panel"><table id="tb"><tr>${E.cols.map(c => `<th>${lab(c)}</th>`).join('')}<th></th></tr>
     ${data.map(r => `<tr><td${''}>${E.cols.map(c => cell(r, c)).join('</td><td>')}</td><td><button class="btn sm sec" onclick="abrirForm('${m}','${r.id}')">Editar</button> ${me.role === 'admin' ? `<button class="btn sm bad" onclick="del('${m}','${r.id}')">Excluir</button>` : ''}</td></tr>`).join('') || '<tr><td>Nada cadastrado ainda. Clique em “+ Novo”.</td></tr>'}</table></div>`;
 }
@@ -215,6 +215,7 @@ function abrirForm(m, id) {
     if (f.t === 'fk') inp = `<select id="f_${f.k}"><option value="">— Selecionar —</option>${clientes.map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>`;
     else if (f.t === 'sel') inp = `<select id="f_${f.k}">${f.o.map(o => `<option ${String(v) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
     else if (f.t === 'area') inp = `<textarea id="f_${f.k}" rows="2">${esc(v)}</textarea>`;
+    else if (f.t === 'conta') inp = `<select id="f_${f.k}"><option value="">— Selecionar —</option>${(window._contas || []).map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(cn(c.cliente_id))} · ${esc(c.programa)} (${Number(c.saldo || 0).toLocaleString('pt-BR')})</option>`).join('')}</select>`;
     else if (f.t === 'cidade') inp = `<input id="f_${f.k}" list="dl_cidades" autocomplete="off" placeholder="Digite e escolha a cidade" value="${esc(v)}"><datalist id="dl_cidades"></datalist>`;
     else inp = `<input id="f_${f.k}" type="${f.t || 'text'}" step="any" value="${esc(v)}">`;
     return `<div${w}><label>${f.l}${f.req ? ' *' : ''}</label>${inp}</div>`;

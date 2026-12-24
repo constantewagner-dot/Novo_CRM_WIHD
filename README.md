@@ -31,7 +31,20 @@ Em *WhatsApp › Configurar WhatsApp* (administrador):
 ## 5. Google Agenda
 Crie um *Client ID OAuth (Aplicativo da Web)* no Google Cloud (ative a Google Calendar API; origem autorizada `https://constantewagner-dot.github.io`). Cole em *Agenda › Configurar Google* e cada usuário clica em *Conectar Google Agenda*.
 
-## 6. Celular
+## 6. Fluxo de venda (como funciona)
+1. **CRM › card para "Aprovado"** abre a tela *Aprovar venda e gerar o fluxo*: data da venda, localizador, portal/site da emissão, valor final cobrado do cliente, custos (fornecedor, milhas, taxas), comissão da agência e do vendedor (em % ou R$), forma de pagamento, parcelas, primeiro vencimento e data em que o pagamento foi efetivado.
+2. Em uma única operação o sistema cria: a **venda**, as **contas a receber** (parceladas), a **comissão a confirmar**, o **acompanhamento da viagem** (marcado NOVO) e o card de **Pós-Venda**.
+3. **Financeiro › Comissões:** toda venda gera um card; ajuste comissão da agência e do vendedor (valor ou %) e confirme. Depois, *Pagar* lança a saída no caixa.
+4. **Pacote de viagem:** em *Vendas*, o serviço "Pacotes de Viagem" abre a lista de itens (cada compra: onde comprou, valor, forma e data de pagamento). Cada item vira conta a pagar.
+5. Lançamentos têm data da venda/compra, vencimento, data do pagamento efetivado e forma de pagamento (PIX, cartão, boleto, TED, dinheiro…).
+
+## 7. Gestão de milhas (boas práticas)
+- *Gestão de milhas › Visão geral:* milhas sob gestão, valor estimado, custo médio (CPM), milhas que vencem em 90 dias e **alertas** (vencimento, inatividade, falta de custo, limite de passageiros/ano, renovação de clubes).
+- Por cliente: contas com categoria, vencimento, CPM médio, passageiros no ano, extrato, evolução do saldo e exportação CSV.
+- Emissão com *conta de milhas usada* **debita o saldo automaticamente**. Nunca guarde senhas de programas no CRM.
+- O portal do cliente mostra saldo, valor estimado, vencimentos, clubes, emissões, extrato e botão para solicitar cotação.
+
+## 8. Celular
 O menu é retrátil (☰). Pelo navegador, use *Adicionar à tela inicial* para instalar com o logo.
 
 ## Segurança
