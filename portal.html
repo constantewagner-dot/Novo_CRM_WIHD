@@ -1,24 +1,40 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WIHD · Sua viagem</title>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Roteiro da viagem · WIHD Milhas e Viagens</title>
 <link rel="icon" type="image/png" href="logo-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Source+Sans+3:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#e6eaf1;font:16px/1.6 'Source Sans 3',sans-serif;color:#1b2433;display:grid;place-items:center;min-height:100vh;padding:16px}
-.c{background:#fff;border-top:6px solid #c9a13b;border-radius:10px;max-width:460px;width:100%;padding:24px}
-h1{font-family:'Bebas Neue';font-weight:400;font-size:2.4rem;color:#17304f;margin:0;letter-spacing:.04em}
-.s{color:#8a6234;margin-bottom:14px}dl{display:grid;grid-template-columns:120px 1fr;gap:6px 10px}dt{color:#66728a}dd{margin:0;font-weight:700}
+:root{--navy:#17304f;--navy2:#244a78;--gold:#c9a13b;--brown:#8a6234;--tx:#1f2a3b;--mut:#66728a;--ln:#dfe4ee;--bg:#f2f4f8;--card:#fff;--soft2:#eef1f7;--warm:#fff8e6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 'Source Sans 3',system-ui,sans-serif}
+h1,h2,h3{font-family:'Playfair Display',Georgia,serif}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:24px 18px 56px}.w{max-width:860px;margin:auto}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:60px;height:60px}header h1{font-size:1.9rem;margin:16px 0 0}header p{margin:4px 0 0;color:#cdd6e6}
+.chip{display:inline-block;background:#ffffff22;border:1px solid #ffffff44;border-radius:20px;padding:3px 12px;font-size:.88rem;margin-top:10px}
+main{max-width:860px;margin:-34px auto 40px;padding:0 14px}.box{background:#fff;border-radius:16px;padding:20px 22px;margin-bottom:14px;box-shadow:0 2px 12px #17304f14}
+.btn{display:inline-block;border:0;border-radius:24px;padding:9px 18px;background:var(--navy);color:#fff;text-decoration:none;font:600 .95rem 'Source Sans 3';cursor:pointer;margin:6px 6px 0 0}.btn.g{background:var(--gold);color:var(--navy)}.btn.o{background:#fff;color:var(--navy);border:1px solid var(--ln)}
+.out a{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--ln);color:var(--navy);text-decoration:none;font-weight:600}.out a:last-child{border:0}
+@media print{header{background:#fff;color:#000;padding:8px}.btn,.out{display:none}}
 </style></head><body>
-<div class="c"><img src="logo.png" alt="WIHD Milhas e Viagens" style="width:120px;height:120px;display:block;margin:0 auto 8px"><h1 style="text-align:center">WIHD Milhas &amp; Viagens</h1><div class="s">Detalhes da sua viagem</div><div id="o">Carregando…</div></div>
+<div id="app"><div class="w" style="padding:40px">Carregando roteiro…</div></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="roteiro.js"></script>
 <script>
-const e=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const d=x=>x?new Date(x+'T00:00:00').toLocaleDateString('pt-BR'):'—';
-(async()=>{
-  const t=new URLSearchParams(location.search).get('t');
-  const {data}=await supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY).rpc('portal_viagem',{token:t});
-  document.getElementById('o').innerHTML=!data?'Link inválido ou expirado. Fale com a sua agência.':
-  `<dl><dt>Passageiro</dt><dd>${e(data.cliente)}</dd><dt>Serviço</dt><dd>${e(data.tipo)}</dd><dt>Destino</dt><dd>${e(data.destino)}</dd><dt>Fornecedor</dt><dd>${e(data.fornecedor)}</dd><dt>Localizador</dt><dd>${e(data.localizador)}</dd><dt>Ida</dt><dd>${d(data.data_ida)}</dd><dt>Volta</dt><dd>${d(data.data_volta)}</dd><dt>Status</dt><dd>${e(data.status)}</dd></dl><p>${e(data.notas==null?'':data.notas)}</p>`;
+const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('pt-BR') : '';
+(async () => {
+  const app = document.getElementById('app'), t = new URLSearchParams(location.search).get('t');
+  if (typeof CONFIG_OK === 'undefined' || !t) return app.innerHTML = '<div class="w" style="padding:40px">Link inválido.</div>';
+  const {data: d, error} = await supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY).rpc('portal_roteiro', {t});
+  if (error || !d) return app.innerHTML = '<div class="w" style="padding:40px">Roteiro não encontrado ou link expirado. Fale com a sua agência.</div>';
+  const G = Roteiro.grupos(d.componentes || []), g = G.find(x => x.comps.some(c => c.id === d.atual)) || G[0], ag = d.agencia || {}, nome = (d.cliente?.nome || '').split(' ')[0];
+  if (!g) return app.innerHTML = '<div class="w" style="padding:40px">Esta viagem ainda não tem datas definidas. Fale com a sua agência.</div>';
+  const tel = String(ag.telefone || '').replace(/\D/g, ''), wa = tel ? `https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${encodeURIComponent('Olá! Estou vendo o roteiro da viagem ' + g.titulo + '.')}` : '';
+  const outras = G.filter(x => x !== g);
+  document.title = `${g.titulo} · ${ag.nome || 'WIHD Milhas e Viagens'}`;
+  app.innerHTML = `<header><div class="w"><div class="brand"><img src="logo-192.png" alt=""><div><b>${e(ag.nome || 'WIHD Milhas e Viagens')}</b><div style="color:#cdd6e6;font-size:.9rem">Roteiro da viagem</div></div></div>
+    <h1>${nome ? 'Boa viagem, ' + e(nome) + '!' : 'Roteiro da viagem'}</h1><p>Todos os detalhes da sua viagem em um só lugar.</p>${d.atendente ? `<span class="chip">👤 Atendimento por ${e(d.atendente)}</span>` : ''}</div></header>
+    <main><div class="box">${Roteiro.render(g, {agenda: true})}</div>
+    <div class="box"><b>Precisa de ajuda?</b><div style="color:var(--mut)">${[ag.email, ag.site, ag.telefone].filter(Boolean).map(e).join(' · ')}</div>${wa ? `<a class="btn g" href="${wa}" target="_blank" rel="noopener">Falar com a agência</a>` : ''}<button class="btn o" onclick="print()">Baixar PDF</button></div>
+    ${outras.length ? `<div class="box out"><b>Outras viagens</b>${outras.map(x => `<a href="portal.html?t=${x.comps[0].token}"><span>${e(x.titulo)}</span><span style="color:var(--mut);font-weight:400">${dt(x.ini)}</span></a>`).join('')}</div>` : ''}</main>`;
 })();
 </script></body></html>

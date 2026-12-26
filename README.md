@@ -44,7 +44,12 @@ Crie um *Client ID OAuth (Aplicativo da Web)* no Google Cloud (ative a Google Ca
 - Emissão com *conta de milhas usada* **debita o saldo automaticamente**. Nunca guarde senhas de programas no CRM.
 - O portal do cliente mostra saldo, valor estimado, vencimentos, clubes, emissões, extrato e botão para solicitar cotação.
 
-## 8. Celular
+## 8. Mapa por data e roteiro completo
+- **Mapa de viagens:** escolha a data (◀ ▶ ou Hoje). Hospedagens aparecem como 🏨 no ponto do hotel; voos mostram a rota origem → destino (azul = ida, vermelha tracejada = volta); clientes entre voos aparecem como 📍; cruzeiros 🚢 e transportes 🚗. Clique no ícone para o resumo, com o link **Ver roteiro completo** e **Abrir no CRM**. Para localizar bem, preencha origem, destino e o nome do hotel no acompanhamento.
+- **Roteiro completo:** linha do tempo dia a dia, voos, hospedagens e outros serviços. É a mesma visão no CRM (*Acompanhamentos › Roteiro*), no portal do cliente (aba Viagens) e no link da viagem (`portal.html?t=…`). O campo *Informações para o cliente* de cada acompanhamento aparece no roteiro; as *notas internas* nunca aparecem. Valores e custos também nunca aparecem.
+- Os componentes de um mesmo cliente são agrupados em uma viagem pela venda (ou por datas encadeadas).
+
+## 9. Celular
 O menu é retrátil (☰). Pelo navegador, use *Adicionar à tela inicial* para instalar com o logo.
 
 ## Segurança
